@@ -420,7 +420,7 @@
     if (s.settings.gistBackup) {
       n.className = "note"; n.textContent = "Datensicherung: aktiv (GitHub Gist). Keys bleiben auch nach einem Neustart erhalten.";
     } else {
-      n.className = "note warn"; n.textContent = "Datensicherung: AUS. Auf Render (Gratis-Tarif) gehen Keys bei jedem Neustart verloren. GIST_ID und GITHUB_TOKEN setzen (siehe README).";
+      n.className = "note"; n.textContent = "Daten werden auf der Disk des Servers gespeichert (/data). Wichtig: Auf Render nur mit Persistent Disk dauerhaft, sonst gehen Keys bei einem Neustart verloren.";
     }
   }
 

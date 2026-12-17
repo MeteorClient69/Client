@@ -1,18 +1,22 @@
 # Render Blueprint: Lizenz-Server für AntiXray.
 # In Render: "New" -> "Blueprint" -> dieses Repository auswählen.
+#
+# Tarif "starter" mit Persistent Disk: Daten bleiben bei Neustarts und Deploys erhalten,
+# der Dienst schläft nie ein. Kosten: Starter-Instanz + 1 GB Disk (siehe render.com/pricing).
 services:
   - type: web
     name: antixray-license
     runtime: docker
-    plan: free
+    plan: starter
     healthCheckPath: /health
     autoDeploy: true
+    disk:
+      name: antixray-data
+      mountPath: /data
+      sizeGB: 1
     envVars:
       # Wird von Render zufällig erzeugt. Ansehen unter: Service -> Environment.
       - key: ADMIN_PASSWORD
         generateValue: true
-      # Datensicherung im GitHub Gist (wichtig im Gratis-Tarif). Werte im Render-Dashboard eintragen.
-      - key: GIST_ID
-        sync: false
-      - key: GITHUB_TOKEN
-        sync: false
+      - key: DATA_DIR
+        value: /data

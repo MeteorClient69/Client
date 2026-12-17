@@ -13,31 +13,20 @@ Dieses Projekt besteht aus zwei Teilen:
 
 ## 1. Lizenz-Server auf Render starten
 
-### a) Datensicherung vorbereiten (einmalig, 2 Minuten)
+### Auf Render deployen
 
-Im Gratis-Tarif löscht Render bei jedem Neustart alle Dateien. Damit deine Keys
-nicht verloren gehen, sichert der Server sie in einem privaten GitHub Gist.
+`render.yaml` nutzt den Tarif **Starter** mit einer **1-GB-Persistent-Disk** unter `/data`.
+Dort liegen alle Keys. Sie bleiben bei Neustarts und Deploys erhalten, und der Dienst schläft nie ein.
+Kosten: Starter-Instanz + Disk, siehe https://render.com/pricing. Der Workspace-Tarif bleibt **Hobby**.
 
-1. Auf https://gist.github.com ein **Secret Gist** anlegen:
-   * Dateiname: `antixray-license-data.json`
-   * Inhalt: `{}`
-2. Die ID aus der Adresse kopieren: `https://gist.github.com/DEINNAME/`**`a1b2c3...`**
-3. Auf https://github.com/settings/tokens/new einen **classic** Token erstellen,
-   nur mit dem Haken bei **`gist`**. Ablaufdatum: „No expiration“ oder lang.
+1. Bei Render eine Zahlungsmethode hinterlegen (Workspace bleibt Hobby).
+2. **New → Blueprint** → dieses Repository wählen → **Deploy Blueprint**.
+3. Das **Admin-Passwort** steht unter: Dienst → **Environment** → `ADMIN_PASSWORD`.
+4. Die Adresse `https://antixray-license.onrender.com` (bzw. deine) öffnen und anmelden.
 
-### b) Auf Render deployen
-
-1. Dieses Repository muss auf GitHub liegen.
-2. Auf https://dashboard.render.com: **New → Blueprint** → dieses Repository wählen.
-   Render liest `render.yaml` und legt den Dienst `antixray-license` an.
-3. Wenn Render fragt, `GIST_ID` und `GITHUB_TOKEN` aus Schritt a) eintragen.
-4. Warten, bis der Deploy fertig ist (beim ersten Mal ein paar Minuten).
-5. Das **Admin-Passwort** findest du unter: Dienst → **Environment** → `ADMIN_PASSWORD`.
-6. Die Adresse `https://antixray-license-xxxx.onrender.com` öffnen und anmelden.
-
-> Gratis-Tarif: Render legt den Dienst nach 15 Minuten ohne Anfragen schlafen.
-> Solange ein Minecraft-Server mit dem Plugin läuft, bleibt er wach, weil sich das
-> Plugin alle 30 Sekunden meldet. Das erste Öffnen nach einer Pause dauert ca. 1 Minute.
+> Gratis statt Starter geht auch: `plan: free` und den `disk`-Block entfernen. Dann gehen die Daten
+> bei jedem Neustart verloren, außer du setzt `GIST_ID` und `GITHUB_TOKEN` (Token mit Recht `gist`)
+> für eine Sicherung in einem privaten GitHub Gist.
 
 ### Ohne Render (eigener Server)
 
