@@ -1,0 +1,231 @@
+package dev.antixray;
+
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Properties;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Meldet sich regelmäßig beim Lizenz-Server (Heartbeat) und erfährt dabei,
+ * ob das Plugin laufen darf. Ist keine Server-Adresse eingebaut, ist das
+ * Key-System aus und das Plugin läuft immer.
+ */
+final class LicenseManager {
+
+    enum State {
+        DISABLED_SYSTEM("Key-System aus"),
+        PENDING("wird geprüft ..."),
+        VALID("gültig"),
+        NO_KEY("kein Key gesetzt"),
+        INVALID_KEY("Key unbekannt"),
+        REVOKED("Key deaktiviert"),
+        EXPIRED("Key abgelaufen"),
+        BLOCKED("dieser Server ist gesperrt"),
+        LIMIT("zu viele Server mit diesem Key"),
+        GLOBALLY_DISABLED("vom Entwickler deaktiviert"),
+        UNREACHABLE("Lizenz-Server nicht erreichbar");
+
+        final String text;
+
+        State(String text) {
+            this.text = text;
+        }
+
+        static State fromServer(String s) {
+            return switch (s) {
+                case "valid" -> VALID;
+                case "invalid" -> INVALID_KEY;
+                case "revoked" -> REVOKED;
+                case "expired" -> EXPIRED;
+                case "blocked" -> BLOCKED;
+                case "limit" -> LIMIT;
+                case "disabled" -> GLOBALLY_DISABLED;
+                default -> UNREACHABLE;
+            };
+        }
+    }
+
+    /** Wie lange eine gültige Lizenz bei Ausfall des Lizenz-Servers weiterläuft. */
+    private static final long GRACE_MILLIS = Duration.ofHours(6).toMillis();
+    private static final int DEFAULT_INTERVAL_SECONDS = 30;
+    private static final Pattern STATUS = Pattern.compile("\"status\"\\s*:\\s*\"([a-z]+)\"");
+    private static final Pattern INTERVAL = Pattern.compile("\"interval\"\\s*:\\s*(\\d+)");
+
+    private final AntiXrayPlugin plugin;
+    private final String baseUrl;
+    private final HttpClient http;
+    private final String serverId;
+    private volatile State state;
+    private BukkitTask task;
+    private boolean checking;
+    private long lastValidAt;
+    private int intervalSeconds = DEFAULT_INTERVAL_SECONDS;
+    private int secondsSinceCheck;
+
+    LicenseManager(AntiXrayPlugin plugin) {
+        this.plugin = plugin;
+        String url = readBuiltInUrl();
+        this.baseUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+        this.serverId = loadServerId();
+        this.state = baseUrl.isEmpty() ? State.DISABLED_SYSTEM : State.PENDING;
+    }
+
+    private String readBuiltInUrl() {
+        try (InputStream in = plugin.getResource("license.properties")) {
+            if (in == null) return "";
+            Properties p = new Properties();
+            p.load(in);
+            String u = p.getProperty("url", "").trim();
+            return u.startsWith("${") ? "" : u;
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** Feste, zufällige ID dieses Minecraft-Servers, damit das Panel ihn wiedererkennt. */
+    private String loadServerId() {
+        Path file = plugin.getDataFolder().toPath().resolve("server-id");
+        try {
+            if (Files.exists(file)) {
+                String id = Files.readString(file).trim();
+                if (!id.isEmpty()) return id;
+            }
+            Files.createDirectories(file.getParent());
+            String id = UUID.randomUUID().toString();
+            Files.writeString(file, id);
+            return id;
+        } catch (IOException e) {
+            return UUID.randomUUID().toString();
+        }
+    }
+
+    State state() {
+        return state;
+    }
+
+    boolean allowsRunning() {
+        return state == State.DISABLED_SYSTEM || state == State.VALID;
+    }
+
+    void start() {
+        if (baseUrl.isEmpty()) return;
+        checkNow();
+        // Jede Sekunde zählen, prüfen sobald das vom Server vorgegebene Intervall erreicht ist.
+        task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (++secondsSinceCheck >= intervalSeconds) checkNow();
+        }, 20L, 20L);
+    }
+
+    void stop() {
+        if (task != null) task.cancel();
+        task = null;
+    }
+
+    void checkNow() {
+        if (baseUrl.isEmpty() || checking) return;
+        checking = true;
+        secondsSinceCheck = 0;
+        String key = plugin.getConfig().getString("license-key", "").trim();
+        String body = heartbeatJson(key);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            Result r = key.isEmpty() ? new Result(State.NO_KEY, DEFAULT_INTERVAL_SECONDS) : send(body);
+            Bukkit.getScheduler().runTask(plugin, () -> apply(r));
+        });
+    }
+
+    private record Result(State state, int interval) {}
+
+    private void apply(Result r) {
+        checking = false;
+        intervalSeconds = Math.max(5, Math.min(600, r.interval));
+        State next = r.state;
+        if (next == State.VALID) {
+            lastValidAt = System.currentTimeMillis();
+        } else if (next == State.UNREACHABLE && state == State.VALID) {
+            if (System.currentTimeMillis() - lastValidAt < GRACE_MILLIS) {
+                return; // kurzer Ausfall des Lizenz-Servers: weiterlaufen
+            }
+        }
+        State old = state;
+        state = next;
+        if (old != next) {
+            plugin.getLogger().info("Lizenz: " + next.text);
+            plugin.updateActive();
+        }
+    }
+
+    /** Wird auf dem Haupt-Thread gebaut, weil es Bukkit-Daten liest. */
+    private String heartbeatJson(String key) {
+        return "{"
+                + "\"key\":" + q(key)
+                + ",\"serverId\":" + q(serverId)
+                + ",\"port\":" + Bukkit.getPort()
+                + ",\"motd\":" + q(Bukkit.getMotd())
+                + ",\"version\":" + q(Bukkit.getBukkitVersion())
+                + ",\"software\":" + q(Bukkit.getName())
+                + ",\"players\":" + Bukkit.getOnlinePlayers().size()
+                + ",\"maxPlayers\":" + Bukkit.getMaxPlayers()
+                + ",\"pluginVersion\":" + q(plugin.getDescription().getVersion())
+                + ",\"antixrayActive\":" + plugin.isActive()
+                + "}";
+    }
+
+    private Result send(String body) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/api/check"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "AntiXray")
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (res.statusCode() != 200) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            Matcher s = STATUS.matcher(res.body());
+            if (!s.find()) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            Matcher i = INTERVAL.matcher(res.body());
+            int interval = i.find() ? Integer.parseInt(i.group(1)) : DEFAULT_INTERVAL_SECONDS;
+            return new Result(State.fromServer(s.group(1)), interval);
+        } catch (IOException | IllegalArgumentException e) {
+            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+        }
+    }
+
+    private static String q(String s) {
+        if (s == null) return "null";
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            switch (c) {
+                case '"' -> b.append("\\\"");
+                case '\\' -> b.append("\\\\");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> {
+                    if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+                    else b.append(c);
+                }
+            }
+        }
+        return b.append('"').toString();
+    }
+}

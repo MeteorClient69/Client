@@ -22,14 +22,29 @@ final class ProtocolLibHook {
         this.plugin = plugin;
     }
 
-    void register(MaskManager masks) {
+    /**
+     * @param onFailure wird auf dem Haupt-Thread aufgerufen, falls ProtocolLib mit dieser
+     *                  Minecraft-Version nicht zurechtkommt (dann Wechsel in den Spigot-Modus).
+     */
+    void register(MaskManager masks, Runnable onFailure) {
         adapter = new PacketAdapter(plugin, ListenerPriority.MONITOR, PacketType.Play.Server.MAP_CHUNK) {
+            private volatile boolean failed;
+
             @Override
             public void onPacketSending(PacketEvent event) {
-                if (event.isCancelled() || event.isPlayerTemporary()) return;
+                if (failed || event.isCancelled() || event.isPlayerTemporary()) return;
                 Player player = event.getPlayer();
-                int cx = event.getPacket().getIntegers().read(0);
-                int cz = event.getPacket().getIntegers().read(1);
+                int cx, cz;
+                try {
+                    cx = event.getPacket().getIntegers().read(0);
+                    cz = event.getPacket().getIntegers().read(1);
+                } catch (RuntimeException | LinkageError e) {
+                    failed = true;
+                    plugin.getLogger().warning("ProtocolLib passt nicht zu dieser Minecraft-Version ("
+                            + e.getClass().getSimpleName() + "). Wechsle in den Spigot-Modus.");
+                    Bukkit.getScheduler().runTask(plugin, onFailure);
+                    return;
+                }
                 // Nächster Tick auf dem Haupt-Thread: unser Paket geht garantiert nach dem Chunk raus.
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     World world = player.getWorld();

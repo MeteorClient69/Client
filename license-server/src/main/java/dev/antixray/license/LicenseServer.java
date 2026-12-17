@@ -1,0 +1,563 @@
+package dev.antixray.license;
+
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Lizenz-Server für AntiXray mit Web-Panel.
+ *
+ * <p>Umgebungsvariablen:
+ * <ul>
+ *   <li>PORT – Port (Standard 8080, Render setzt ihn selbst)</li>
+ *   <li>ADMIN_PASSWORD – Passwort für das Panel (sonst wird eins erzeugt und geloggt)</li>
+ *   <li>DATA_DIR – Ordner für data.json (Standard ./data)</li>
+ *   <li>GIST_ID, GITHUB_TOKEN – optional: Daten zusätzlich in einem GitHub Gist sichern</li>
+ *   <li>TRUST_PROXY – true, wenn hinter einem Reverse-Proxy (auf Render automatisch)</li>
+ * </ul>
+ */
+public final class LicenseServer {
+
+    private static final Logger LOG = Logger.getLogger("LicenseServer");
+    private static final long SESSION_MILLIS = 12L * 60 * 60 * 1000;
+
+    private final Store store;
+    private final String adminPassword;
+    private final boolean trustProxy;
+    private final byte[] pluginJar;
+    private final byte[] panelHtml;
+    private final Map<String, Long> sessions = new ConcurrentHashMap<>();
+    private final Map<String, int[]> loginFails = new ConcurrentHashMap<>();
+    private final Map<String, Long> loginLockedUntil = new ConcurrentHashMap<>();
+
+    public static void main(String[] args) throws Exception {
+        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tT] %4$s: %5$s%6$s%n");
+        int port = Integer.parseInt(envOr("PORT", "8080"));
+        Path dataDir = Path.of(envOr("DATA_DIR", "data"));
+        Files.createDirectories(dataDir);
+
+        Store store = new Store(dataDir, LOG);
+        store.load();
+        if (store.gistEnabled()) LOG.info("GitHub-Gist-Sicherung ist aktiv.");
+        else LOG.warning("Keine Gist-Sicherung (GIST_ID/GITHUB_TOKEN fehlen). Auf Render gehen Daten beim Neustart verloren!");
+
+        String password = envOr("ADMIN_PASSWORD", "");
+        if (password.isEmpty()) {
+            Path pwFile = dataDir.resolve("admin-password.txt");
+            if (Files.exists(pwFile)) {
+                password = Files.readString(pwFile).trim();
+            } else {
+                password = Store.randomToken(9);
+                Files.writeString(pwFile, password);
+            }
+            LOG.warning("ADMIN_PASSWORD nicht gesetzt. Panel-Passwort: " + password);
+        }
+        boolean trustProxy = Boolean.parseBoolean(envOr("TRUST_PROXY", "false")) || System.getenv("RENDER") != null;
+
+        new LicenseServer(store, password, trustProxy).start(port);
+    }
+
+    private static String envOr(String k, String def) {
+        String v = System.getenv(k);
+        return v == null || v.isBlank() ? def : v.trim();
+    }
+
+    LicenseServer(Store store, String adminPassword, boolean trustProxy) throws IOException {
+        this.store = store;
+        this.adminPassword = adminPassword;
+        this.trustProxy = trustProxy;
+        this.pluginJar = resource("/antixray-plugin.jar");
+        this.panelHtml = resource("/web/index.html");
+    }
+
+    private static byte[] resource(String name) throws IOException {
+        try (InputStream in = LicenseServer.class.getResourceAsStream(name)) {
+            if (in == null) throw new IOException("Ressource fehlt: " + name);
+            return in.readAllBytes();
+        }
+    }
+
+    void start(int port) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 64);
+        server.createContext("/", this::handle);
+        server.setExecutor(Executors.newFixedThreadPool(8));
+        server.start();
+
+        ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
+        timer.scheduleWithFixedDelay(() -> {
+            try {
+                store.flush(false);
+            } catch (RuntimeException e) {
+                LOG.warning("Speichern fehlgeschlagen: " + e);
+            }
+            long now = System.currentTimeMillis();
+            sessions.values().removeIf(exp -> exp < now);
+            loginLockedUntil.values().removeIf(t -> t < now);
+        }, 5, 5, TimeUnit.SECONDS);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> store.flush(true)));
+
+        LOG.info("Lizenz-Server läuft auf Port " + port + ". Panel: http://localhost:" + port + "/");
+    }
+
+    // ================================================================== Routing
+
+    private void handle(HttpExchange ex) throws IOException {
+        try {
+            String path = ex.getRequestURI().getPath();
+            String method = ex.getRequestMethod();
+            ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            ex.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+
+            if (path.equals("/") || path.equals("/index.html")) {
+                ex.getResponseHeaders().set("X-Frame-Options", "DENY");
+                send(ex, 200, "text/html; charset=utf-8", panelHtml);
+            } else if (path.equals("/health")) {
+                send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
+            } else if (path.equals("/api/check") && method.equals("POST")) {
+                handleCheck(ex);
+            } else if (path.equals("/api/login") && method.equals("POST")) {
+                handleLogin(ex);
+            } else if (path.startsWith("/api/admin/")) {
+                if (!authorized(ex)) {
+                    json(ex, 401, Map.of("error", "Nicht angemeldet"));
+                    return;
+                }
+                handleAdmin(ex, path.substring("/api/admin/".length()), method);
+            } else {
+                json(ex, 404, Map.of("error", "Nicht gefunden"));
+            }
+        } catch (IllegalArgumentException e) {
+            json(ex, 400, Map.of("error", e.getMessage() == null ? "Ungültige Anfrage" : e.getMessage()));
+        } catch (Exception e) {
+            LOG.warning("Fehler bei " + ex.getRequestURI() + ": " + e);
+            json(ex, 500, Map.of("error", "Interner Fehler"));
+        } finally {
+            BODY.remove();
+            ex.close();
+        }
+    }
+
+    // ================================================================== Plugin-Schnittstelle
+
+    private void handleCheck(HttpExchange ex) throws IOException {
+        Map<String, Object> req = Json.parseObject(body(ex, 16 * 1024));
+        String key = Json.str(req, "key", "").trim();
+        String serverId = Json.str(req, "serverId", "").trim();
+        if (serverId.isEmpty() || serverId.length() > 64) throw new IllegalArgumentException("serverId fehlt");
+        long now = System.currentTimeMillis();
+        String ip = clientIp(ex);
+
+        String status;
+        int interval;
+        synchronized (store) {
+            interval = store.heartbeatSeconds;
+            Store.ServerInfo s = store.servers.get(serverId);
+            boolean isNew = s == null;
+            boolean wasOnline = s != null && s.online(now);
+            if (s == null) {
+                s = new Store.ServerInfo();
+                s.serverId = serverId;
+                s.firstSeen = now;
+                store.servers.put(serverId, s);
+            }
+            String oldStatus = s.lastStatus;
+            s.key = cut(key, 64);
+            s.ip = ip;
+            s.port = (int) Json.num(req, "port", 0);
+            s.motd = cut(Json.str(req, "motd", ""), 120);
+            s.version = cut(Json.str(req, "version", ""), 60);
+            s.software = cut(Json.str(req, "software", ""), 40);
+            s.players = (int) Json.num(req, "players", 0);
+            s.maxPlayers = (int) Json.num(req, "maxPlayers", 0);
+            s.pluginVersion = cut(Json.str(req, "pluginVersion", ""), 20);
+            s.antixrayActive = Json.bool(req, "antixrayActive", false);
+            s.lastSeen = now;
+
+            status = decide(key, s, now);
+            s.lastStatus = status;
+
+            String label = ip + (s.port > 0 ? ":" + s.port : "");
+            if (isNew) store.event("server", "Neuer Server " + label + " (" + keyLabel(key) + "): " + status);
+            else if (!wasOnline) store.event("server", "Server " + label + " wieder online: " + status);
+            else if (!status.equals(oldStatus)) store.event("status", "Server " + label + ": " + oldStatus + " → " + status);
+            store.markDirty(false);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("status", status);
+        res.put("interval", interval);
+        json(ex, 200, res);
+    }
+
+    /** Entscheidet, ob ein Server laufen darf. Aufruf nur mit Lock auf store. */
+    private String decide(String key, Store.ServerInfo s, long now) {
+        if (!store.globalEnabled) return "disabled";
+        Store.LicenseKey k = store.keys.get(key);
+        if (k == null) return "invalid";
+        if (!k.active) return "revoked";
+        if (k.expiresAt > 0 && now > k.expiresAt) return "expired";
+        if (s.blocked) return "blocked";
+        if (k.maxServers > 0) {
+            int others = 0;
+            for (Store.ServerInfo o : store.servers.values()) {
+                if (o != s && o.key.equals(key) && o.online(now) && "valid".equals(o.lastStatus)) others++;
+            }
+            if (others >= k.maxServers) return "limit";
+        }
+        return "valid";
+    }
+
+    private String keyLabel(String key) {
+        Store.LicenseKey k = store.keys.get(key);
+        if (k == null) return key.isEmpty() ? "ohne Key" : "unbekannter Key";
+        return k.name.isEmpty() ? k.key : k.name;
+    }
+
+    // ================================================================== Anmeldung
+
+    private void handleLogin(HttpExchange ex) throws IOException {
+        String ip = clientIp(ex);
+        long now = System.currentTimeMillis();
+        Long locked = loginLockedUntil.get(ip);
+        if (locked != null && locked > now) {
+            json(ex, 429, Map.of("error", "Zu viele Fehlversuche. Bitte in ein paar Minuten erneut versuchen."));
+            return;
+        }
+        Map<String, Object> req = Json.parseObject(body(ex, 4096));
+        String pw = Json.str(req, "password", "");
+        boolean ok = MessageDigest.isEqual(pw.getBytes(StandardCharsets.UTF_8), adminPassword.getBytes(StandardCharsets.UTF_8));
+        if (!ok) {
+            int[] fails = loginFails.computeIfAbsent(ip, k -> new int[1]);
+            if (++fails[0] >= 8) {
+                loginLockedUntil.put(ip, now + 10 * 60_000L);
+                fails[0] = 0;
+                store.event("security", "Login von " + ip + " nach 8 Fehlversuchen für 10 Minuten gesperrt");
+            }
+            try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            json(ex, 403, Map.of("error", "Falsches Passwort"));
+            return;
+        }
+        loginFails.remove(ip);
+        String token = Store.randomToken(32);
+        sessions.put(token, now + SESSION_MILLIS);
+        json(ex, 200, Map.of("token", token));
+    }
+
+    private boolean authorized(HttpExchange ex) {
+        String token = null;
+        String auth = ex.getRequestHeaders().getFirst("Authorization");
+        if (auth != null && auth.startsWith("Bearer ")) token = auth.substring(7).trim();
+        if (token == null) token = query(ex).get("token"); // für Download-Links
+        if (token == null) return false;
+        Long exp = sessions.get(token);
+        return exp != null && exp > System.currentTimeMillis();
+    }
+
+    // ================================================================== Admin-API
+
+    private void handleAdmin(HttpExchange ex, String route, String method) throws IOException {
+        String[] parts = route.split("/");
+        switch (parts[0]) {
+            case "state" -> json(ex, 200, state(ex));
+            case "logout" -> {
+                String auth = ex.getRequestHeaders().getFirst("Authorization");
+                if (auth != null && auth.startsWith("Bearer ")) sessions.remove(auth.substring(7).trim());
+                json(ex, 200, Map.of("ok", true));
+            }
+            case "settings" -> {
+                requirePost(method);
+                Map<String, Object> req = Json.parseObject(body(ex, 4096));
+                synchronized (store) {
+                    if (req.containsKey("globalEnabled")) {
+                        boolean on = Json.bool(req, "globalEnabled", true);
+                        if (on != store.globalEnabled) {
+                            store.globalEnabled = on;
+                            store.event("global", on ? "Plugin global EINGESCHALTET" : "Plugin global AUSGESCHALTET");
+                        }
+                    }
+                    if (req.containsKey("publicUrl")) {
+                        store.publicUrl = cleanUrl(Json.str(req, "publicUrl", ""));
+                    }
+                    if (req.containsKey("heartbeatSeconds")) {
+                        store.heartbeatSeconds = (int) Math.max(10, Math.min(300, Json.num(req, "heartbeatSeconds", 30)));
+                    }
+                    store.markDirty(true);
+                }
+                json(ex, 200, state(ex));
+            }
+            case "keys" -> handleKeys(ex, parts, method);
+            case "servers" -> handleServers(ex, parts, method);
+            case "download" -> handleDownload(ex);
+            default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
+        }
+    }
+
+    private void handleKeys(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        if (parts.length == 1) {
+            // Neuen Key anlegen
+            Map<String, Object> req = Json.parseObject(body(ex, 4096));
+            Store.LicenseKey k = new Store.LicenseKey();
+            synchronized (store) {
+                do { k.key = Store.newKeyString(); } while (store.keys.containsKey(k.key));
+                k.name = cut(Json.str(req, "name", "").trim(), 60);
+                k.maxServers = (int) Math.max(0, Math.min(1000, Json.num(req, "maxServers", 1)));
+                long days = Json.num(req, "days", 0);
+                k.createdAt = System.currentTimeMillis();
+                k.expiresAt = days > 0 ? k.createdAt + days * 86_400_000L : 0;
+                store.keys.put(k.key, k);
+                store.event("key", "Key erstellt: " + (k.name.isEmpty() ? k.key : k.name));
+                store.markDirty(true);
+            }
+            json(ex, 200, Map.of("key", k.key));
+            return;
+        }
+        String key = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        String action = parts.length > 2 ? parts[2] : "";
+        Map<String, Object> req = Json.parseObject(body(ex, 4096).isBlank() ? "{}" : body(ex, 0));
+        synchronized (store) {
+            Store.LicenseKey k = store.keys.get(key);
+            if (k == null) throw new IllegalArgumentException("Key nicht gefunden");
+            String label = k.name.isEmpty() ? k.key : k.name;
+            switch (action) {
+                case "active" -> {
+                    k.active = Json.bool(req, "active", true);
+                    store.event("key", "Key " + label + (k.active ? " aktiviert" : " deaktiviert"));
+                }
+                case "update" -> {
+                    if (req.containsKey("name")) k.name = cut(Json.str(req, "name", "").trim(), 60);
+                    if (req.containsKey("maxServers")) k.maxServers = (int) Math.max(0, Math.min(1000, Json.num(req, "maxServers", 0)));
+                    if (req.containsKey("days")) {
+                        long days = Json.num(req, "days", 0);
+                        k.expiresAt = days > 0 ? System.currentTimeMillis() + days * 86_400_000L : 0;
+                    }
+                    store.event("key", "Key " + label + " bearbeitet");
+                }
+                case "delete" -> {
+                    store.keys.remove(key);
+                    store.event("key", "Key gelöscht: " + label);
+                }
+                default -> throw new IllegalArgumentException("Unbekannte Aktion");
+            }
+            store.markDirty(true);
+        }
+        json(ex, 200, state(ex));
+    }
+
+    private void handleServers(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        if (parts.length < 3) throw new IllegalArgumentException("Aktion fehlt");
+        String id = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        Map<String, Object> req = Json.parseObject(body(ex, 4096).isBlank() ? "{}" : body(ex, 0));
+        synchronized (store) {
+            Store.ServerInfo s = store.servers.get(id);
+            if (s == null) throw new IllegalArgumentException("Server nicht gefunden");
+            String label = s.ip + (s.port > 0 ? ":" + s.port : "");
+            switch (parts[2]) {
+                case "block" -> {
+                    s.blocked = Json.bool(req, "blocked", true);
+                    store.event("server", "Server " + label + (s.blocked ? " gesperrt" : " entsperrt"));
+                }
+                case "forget" -> {
+                    store.servers.remove(id);
+                    store.event("server", "Server " + label + " aus der Liste entfernt");
+                }
+                default -> throw new IllegalArgumentException("Unbekannte Aktion");
+            }
+            store.markDirty(true);
+        }
+        json(ex, 200, state(ex));
+    }
+
+    private Map<String, Object> state(HttpExchange ex) {
+        long now = System.currentTimeMillis();
+        Map<String, Object> m = new LinkedHashMap<>();
+        synchronized (store) {
+            Map<String, int[]> perKey = new HashMap<>(); // [online, gesamt]
+            int online = 0, players = 0;
+            List<Object> servers = new ArrayList<>();
+            for (Store.ServerInfo s : store.servers.values()) {
+                boolean on = s.online(now);
+                int[] c = perKey.computeIfAbsent(s.key, k -> new int[2]);
+                c[1]++;
+                if (on) {
+                    c[0]++;
+                    online++;
+                    players += s.players;
+                }
+                Map<String, Object> j = s.toJson();
+                j.put("online", on);
+                j.put("keyName", keyLabel(s.key));
+                servers.add(j);
+            }
+            List<Object> keys = new ArrayList<>();
+            for (Store.LicenseKey k : store.keys.values()) {
+                Map<String, Object> j = k.toJson();
+                int[] c = perKey.getOrDefault(k.key, new int[2]);
+                j.put("serversOnline", c[0]);
+                j.put("serversTotal", c[1]);
+                j.put("expired", k.expiresAt > 0 && now > k.expiresAt);
+                keys.add(j);
+            }
+            Map<String, Object> settings = new LinkedHashMap<>();
+            settings.put("globalEnabled", store.globalEnabled);
+            settings.put("publicUrl", store.publicUrl);
+            settings.put("detectedUrl", detectedUrl(ex));
+            settings.put("heartbeatSeconds", store.heartbeatSeconds);
+            settings.put("gistBackup", store.gistEnabled());
+            m.put("now", now);
+            m.put("settings", settings);
+            m.put("stats", Map.of("keys", store.keys.size(), "serversOnline", online, "players", players));
+            m.put("keys", keys);
+            m.put("servers", servers);
+            m.put("events", new ArrayList<>(store.events));
+        }
+        return m;
+    }
+
+    // ================================================================== Plugin-Download
+
+    private void handleDownload(HttpExchange ex) throws IOException {
+        Map<String, String> q = query(ex);
+        String key = q.getOrDefault("key", "");
+        String url;
+        synchronized (store) {
+            if (!key.isEmpty() && !store.keys.containsKey(key)) throw new IllegalArgumentException("Key nicht gefunden");
+            url = store.publicUrl.isEmpty() ? detectedUrl(ex) : store.publicUrl;
+        }
+        byte[] jar = customizePluginJar(pluginJar, url, key);
+        Headers h = ex.getResponseHeaders();
+        h.set("Content-Disposition", "attachment; filename=\"AntiXray" + (key.isEmpty() ? "" : "-" + key) + ".jar\"");
+        h.set("Cache-Control", "no-store");
+        send(ex, 200, "application/java-archive", jar);
+    }
+
+    /** Baut Server-Adresse und Key in eine Kopie der Plugin-JAR ein. */
+    static byte[] customizePluginJar(byte[] original, String url, String key) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(original.length + 1024);
+        try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(original));
+             ZipOutputStream zout = new ZipOutputStream(out)) {
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                byte[] data = zin.readAllBytes();
+                if (e.getName().equals("license.properties")) {
+                    data = ("url=" + url.replace("\\", "\\\\") + "\n").getBytes(StandardCharsets.ISO_8859_1);
+                } else if (e.getName().equals("config.yml") && !key.isEmpty()) {
+                    String cfg = new String(data, StandardCharsets.UTF_8);
+                    cfg = cfg.replaceFirst("(?m)^license-key:.*$", "license-key: \"" + key + "\"");
+                    data = cfg.getBytes(StandardCharsets.UTF_8);
+                }
+                ZipEntry n = new ZipEntry(e.getName());
+                n.setTime(e.getTime());
+                zout.putNextEntry(n);
+                zout.write(data);
+                zout.closeEntry();
+            }
+        }
+        return out.toByteArray();
+    }
+
+    // ================================================================== Hilfen
+
+    private String detectedUrl(HttpExchange ex) {
+        Headers h = ex.getRequestHeaders();
+        String host = trustProxy && h.getFirst("X-Forwarded-Host") != null ? h.getFirst("X-Forwarded-Host") : h.getFirst("Host");
+        if (host == null) host = "localhost";
+        String proto = trustProxy && h.getFirst("X-Forwarded-Proto") != null ? h.getFirst("X-Forwarded-Proto") : "http";
+        return proto.split(",")[0].trim() + "://" + host.split(",")[0].trim();
+    }
+
+    private String clientIp(HttpExchange ex) {
+        if (trustProxy) {
+            String fwd = ex.getRequestHeaders().getFirst("X-Forwarded-For");
+            if (fwd != null && !fwd.isBlank()) return cut(fwd.split(",")[0].trim(), 64);
+        }
+        return ex.getRemoteAddress().getAddress().getHostAddress();
+    }
+
+    private static String cleanUrl(String u) {
+        u = u.trim();
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        if (u.isEmpty()) return "";
+        if (!u.startsWith("http://") && !u.startsWith("https://")) throw new IllegalArgumentException("Adresse muss mit http:// oder https:// beginnen");
+        return cut(u, 200);
+    }
+
+    private static void requirePost(String method) {
+        if (!method.equals("POST")) throw new IllegalArgumentException("POST erwartet");
+    }
+
+    private static String cut(String s, int max) {
+        return s == null ? "" : (s.length() > max ? s.substring(0, max) : s);
+    }
+
+    /**
+     * Body der aktuellen Anfrage. Jede Anfrage läuft komplett auf einem Thread,
+     * deshalb wird er pro Thread zwischengespeichert und in handle() geleert.
+     * (HttpExchange-Attribute gelten für den ganzen Kontext, nicht pro Anfrage.)
+     */
+    private static final ThreadLocal<String> BODY = new ThreadLocal<>();
+
+    /** Liest den Body einmal (max = 0: bereits gelesenen zurückgeben). */
+    private static String body(HttpExchange ex, int max) throws IOException {
+        String cached = BODY.get();
+        if (cached != null) return cached;
+        try (InputStream in = ex.getRequestBody()) {
+            byte[] b = in.readNBytes(Math.max(max, 1) + 1);
+            if (b.length > Math.max(max, 1)) throw new IllegalArgumentException("Anfrage zu groß");
+            String s = new String(b, StandardCharsets.UTF_8);
+            BODY.set(s);
+            return s;
+        }
+    }
+
+    private static Map<String, String> query(HttpExchange ex) {
+        Map<String, String> m = new HashMap<>();
+        String q = ex.getRequestURI().getRawQuery();
+        if (q == null) return m;
+        for (String p : q.split("&")) {
+            int eq = p.indexOf('=');
+            if (eq <= 0) continue;
+            m.put(URLDecoder.decode(p.substring(0, eq), StandardCharsets.UTF_8),
+                    URLDecoder.decode(p.substring(eq + 1), StandardCharsets.UTF_8));
+        }
+        return m;
+    }
+
+    private static void json(HttpExchange ex, int code, Object body) throws IOException {
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        send(ex, code, "application/json; charset=utf-8", Json.write(body).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void send(HttpExchange ex, int code, String type, byte[] data) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", type);
+        ex.sendResponseHeaders(code, data.length == 0 ? -1 : data.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(data);
+        }
+    }
+}

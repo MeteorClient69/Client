@@ -1,0 +1,18 @@
+# Render Blueprint: Lizenz-Server für AntiXray.
+# In Render: "New" -> "Blueprint" -> dieses Repository auswählen.
+services:
+  - type: web
+    name: antixray-license
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Wird von Render zufällig erzeugt. Ansehen unter: Service -> Environment.
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      # Datensicherung im GitHub Gist (wichtig im Gratis-Tarif). Werte im Render-Dashboard eintragen.
+      - key: GIST_ID
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

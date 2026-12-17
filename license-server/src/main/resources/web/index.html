@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AntiXray Lizenz-Panel</title>
+<style>
+  :root {
+    --bg: #0e1013; --panel: #161a1f; --panel2: #1c2128; --line: #262c35;
+    --text: #e6e9ee; --muted: #8a93a1; --accent: #4fd18b; --accent-dim: #1f3d2d;
+    --danger: #f06363; --danger-dim: #3d1f22; --warn: #f2b84b; --warn-dim: #3d321c;
+    --radius: 10px; --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* Login */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .login-card { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 28px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 6px; background:
+    linear-gradient(135deg, #3a3f47 0 50%, #2e333a 50%); position: relative; overflow: hidden; }
+  .brand-mark::after { content: ""; position: absolute; width: 8px; height: 8px; left: 9px; top: 9px;
+    background: var(--accent); border-radius: 2px; box-shadow: 0 0 10px var(--accent); }
+  .login-card p { color: var(--muted); margin: 8px 0 20px; }
+
+  /* Layout */
+  header { position: sticky; top: 0; z-index: 5; background: rgba(14,16,19,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+  .bar .spacer { flex: 1; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .live.off i { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+  .kill { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--panel); margin-bottom: 16px; }
+  .kill.is-off { border-color: #5a2a2e; background: var(--danger-dim); }
+  .kill h2 { margin: 0; font-size: 15px; }
+  .kill p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .kill .grow { flex: 1; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+  nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+  nav.tabs button { background: none; border: 0; padding: 10px 14px; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  nav.tabs .count { font-size: 11px; background: var(--panel2); border-radius: 10px; padding: 1px 7px; margin-left: 6px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .card-head h3 { margin: 0; font-size: 14px; }
+  .card-body { padding: 16px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:last-child td { border-bottom: 0; }
+  td .sub { color: var(--muted); font-size: 12px; }
+  .table-wrap { overflow-x: auto; }
+  .empty { color: var(--muted); padding: 28px 16px; text-align: center; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .right { text-align: right; white-space: nowrap; }
+
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 9px; border-radius: 20px;
+    background: var(--panel2); color: var(--muted); white-space: nowrap; }
+  .badge.ok { background: var(--accent-dim); color: var(--accent); }
+  .badge.bad { background: var(--danger-dim); color: var(--danger); }
+  .badge.warn { background: var(--warn-dim); color: var(--warn); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #4a525e; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  .btn { border: 1px solid var(--line); background: var(--panel2); padding: 6px 11px; border-radius: 7px; cursor: pointer; }
+  .btn:hover { border-color: #3a424e; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #07140d; font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #1b0809; font-weight: 600; }
+  .btn.small { padding: 4px 9px; font-size: 12.5px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .actions { display: inline-flex; gap: 6px; }
+
+  .copy { cursor: pointer; border-bottom: 1px dashed #4a525e; }
+  .copy:hover { color: var(--accent); }
+
+  input[type=text], input[type=password], input[type=number], input[type=url] {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: 100%; }
+  input:focus { outline: 2px solid #2b5a40; border-color: var(--accent); }
+  label.field { display: block; }
+  label.field span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .form-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .error { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 8px; }
+
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #3a2226; border-radius: 26px; cursor: pointer; transition: .15s; }
+  .switch span::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { display: flex; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+  .events li:last-child { border-bottom: 0; }
+  .events time { color: var(--muted); font-family: var(--mono); font-size: 12px; flex: none; width: 128px; }
+
+  .settings-grid { display: grid; gap: 16px; max-width: 640px; }
+  .inline { display: flex; gap: 8px; }
+  .note { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .note.warn { border-color: #5a4a26; background: var(--warn-dim); }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel2);
+    border: 1px solid var(--line); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stat .value { font-size: 20px; }
+    .form-row { grid-template-columns: 1fr 1fr; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="login-card" id="login-form">
+    <div class="brand"><div class="brand-mark"></div>AntiXray Lizenz-Panel</div>
+    <p>Mit dem Admin-Passwort anmelden.</p>
+    <label class="field"><span>Passwort</span><input type="password" id="pw" autocomplete="current-password" required autofocus></label>
+    <div class="error" id="login-error"></div>
+    <button class="btn primary" style="width:100%;margin-top:6px" type="submit">Anmelden</button>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="bar">
+      <div class="brand"><div class="brand-mark"></div>AntiXray</div>
+      <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
+      <div class="spacer"></div>
+      <button class="btn small" id="logout">Abmelden</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="kill" id="kill">
+      <div class="grow">
+        <h2 id="kill-title">Plugin ist global eingeschaltet</h2>
+        <p id="kill-text">Alle Server mit gültigem Key dürfen AntiXray nutzen.</p>
+      </div>
+      <label class="switch" title="Plugin auf allen Servern an/aus">
+        <input type="checkbox" id="global-switch"><span></span>
+      </label>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="label">Server online</div><div class="value" id="st-servers">–</div></div>
+      <div class="stat"><div class="label">Spieler online</div><div class="value" id="st-players">–</div></div>
+      <div class="stat"><div class="label">Keys</div><div class="value" id="st-keys">–</div></div>
+    </div>
+
+    <nav class="tabs">
+      <button data-tab="servers" class="active">Server<span class="count" id="c-servers">0</span></button>
+      <button data-tab="keys">Keys<span class="count" id="c-keys">0</span></button>
+      <button data-tab="events">Verlauf</button>
+      <button data-tab="settings">Einstellungen</button>
+    </nav>
+
+    <!-- Server -->
+    <section data-panel="servers" class="card">
+      <div class="card-head">
+        <h3>Server</h3>
+        <div class="spacer" style="flex:1"></div>
+        <label class="hint" style="margin:0;display:flex;gap:6px;align-items:center">
+          <input type="checkbox" id="only-online" checked> nur online
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th></th><th>Server</th><th>Key</th><th class="hide-sm">Version</th><th>Spieler</th>
+            <th>Lizenz</th><th class="hide-sm">Zuletzt</th><th class="right">Aktionen</th>
+          </tr></thead>
+          <tbody id="servers-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Keys -->
+    <section data-panel="keys" class="hidden">
+      <form class="card card-body" id="create-form" style="margin-bottom:16px">
+        <div class="form-row">
+          <label class="field"><span>Name (z.B. Kunde oder Server)</span><input type="text" id="new-name" maxlength="60" placeholder="z.B. CraftNetwork"></label>
+          <label class="field"><span>Max. Server (0 = unbegrenzt)</span><input type="number" id="new-max" min="0" max="1000" value="1"></label>
+          <label class="field"><span>Laufzeit in Tagen (0 = unbegrenzt)</span><input type="number" id="new-days" min="0" max="36500" value="0"></label>
+          <button class="btn primary" type="submit">Key erstellen</button>
+        </div>
+      </form>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Name</th><th>Key</th><th>Status</th><th>Server</th><th class="hide-sm">Läuft ab</th><th class="right">Aktionen</th>
+            </tr></thead>
+            <tbody id="keys-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verlauf -->
+    <section data-panel="events" class="card hidden">
+      <ul class="events" id="events"></ul>
+    </section>
+
+    <!-- Einstellungen -->
+    <section data-panel="settings" class="card card-body hidden">
+      <div class="settings-grid">
+        <label class="field">
+          <span>Öffentliche Adresse dieses Lizenz-Servers</span>
+          <div class="inline">
+            <input type="url" id="public-url" placeholder="https://dein-dienst.onrender.com">
+            <button class="btn" id="save-url" type="button">Speichern</button>
+          </div>
+          <div class="hint">Diese Adresse wird in heruntergeladene Plugin-JARs eingebaut. Leer = automatisch erkannt: <span class="mono" id="detected-url"></span></div>
+        </label>
+        <label class="field">
+          <span>Prüf-Intervall der Plugins (Sekunden, 10–300)</span>
+          <div class="inline" style="max-width:280px">
+            <input type="number" id="heartbeat" min="10" max="300">
+            <button class="btn" id="save-hb" type="button">Speichern</button>
+          </div>
+          <div class="hint">So schnell wirkt eine Sperre spätestens. Kleiner = schneller, aber mehr Anfragen.</div>
+        </label>
+        <div id="backup-note" class="note"></div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  let token = localStorage.getItem("ax_token") || "";
+  let state = null;
+  let pollTimer = null;
+  let failures = 0;
+
+  // ---------------------------------------------------------------- API
+  async function api(path, body) {
+    const opts = { method: body === undefined ? "GET" : "POST", headers: {} };
+    if (token) opts.headers["Authorization"] = "Bearer " + token;
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    const res = await fetch(path, opts);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (res.status === 401) { logout(false); throw new Error("Bitte neu anmelden"); }
+    if (!res.ok) throw new Error(data.error || ("Fehler " + res.status));
+    return data;
+  }
+
+  // ---------------------------------------------------------------- Helfer
+  function el(tag, attrs = {}, ...children) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") e.className = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return e;
+  }
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  function ago(ts) {
+    if (!ts) return "nie";
+    const s = Math.max(0, Math.round(((state ? state.now : Date.now()) - ts) / 1000));
+    if (s < 60) return "vor " + s + " s";
+    if (s < 3600) return "vor " + Math.floor(s / 60) + " min";
+    if (s < 86400) return "vor " + Math.floor(s / 3600) + " h";
+    return "vor " + Math.floor(s / 86400) + " T";
+  }
+  const fmtDate = (ts) => new Date(ts).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Kopiert"); }
+    catch (_) { prompt("Kopieren:", text); }
+  }
+  async function act(fn, okMsg) {
+    try { const r = await fn(); if (r && r.settings) render(r); else await refresh(); if (okMsg) toast(okMsg); }
+    catch (e) { toast(e.message); }
+  }
+  const enc = encodeURIComponent;
+
+  const STATUS = {
+    valid: ["gültig", "ok"], invalid: ["Key unbekannt", "bad"], revoked: ["Key deaktiviert", "bad"],
+    expired: ["abgelaufen", "bad"], blocked: ["gesperrt", "bad"], limit: ["Server-Limit", "warn"],
+    disabled: ["global aus", "bad"], "": ["–", ""]
+  };
+
+  // ---------------------------------------------------------------- Rendern
+  function render(s) {
+    state = s;
+    const g = s.settings.globalEnabled;
+    $("#global-switch").checked = g;
+    $("#kill").classList.toggle("is-off", !g);
+    $("#kill-title").textContent = g ? "Plugin ist global eingeschaltet" : "Plugin ist global AUSGESCHALTET";
+    $("#kill-text").textContent = g
+      ? "Alle Server mit gültigem Key dürfen AntiXray nutzen."
+      : "Auf keinem Server läuft AntiXray. Wirkt spätestens nach " + s.settings.heartbeatSeconds + " Sekunden.";
+
+    $("#st-servers").textContent = s.stats.serversOnline;
+    $("#st-players").textContent = s.stats.players;
+    $("#st-keys").textContent = s.stats.keys;
+    $("#c-keys").textContent = s.keys.length;
+    $("#c-servers").textContent = s.servers.filter(x => x.online).length;
+
+    renderServers(s);
+    renderKeys(s);
+    renderEvents(s);
+    renderSettings(s);
+  }
+
+  function renderServers(s) {
+    const only = $("#only-online").checked;
+    const list = s.servers.filter(x => !only || x.online)
+      .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+    const body = $("#servers-body");
+    body.replaceChildren();
+    if (!list.length) {
+      body.append(el("tr", {}, el("td", { colspan: 8, class: "empty" },
+        only && s.servers.length ? "Gerade ist kein Server online." : "Noch hat sich kein Server gemeldet.")));
+      return;
+    }
+    for (const x of list) {
+      const st = x.blocked ? ["gesperrt", "bad"] : (STATUS[x.lastStatus] || [x.lastStatus, ""]);
+      body.append(el("tr", {},
+        el("td", {}, el("span", { class: "dot" + (x.online ? " on" : ""), title: x.online ? "online" : "offline" })),
+        el("td", {},
+          el("div", { class: "mono" }, x.ip + (x.port ? ":" + x.port : "")),
+          el("div", { class: "sub" }, x.motd || "–")),
+        el("td", {}, x.keyName),
+        el("td", { class: "hide-sm" }, el("div", {}, (x.software || "") + " " + (x.version || "")),
+          el("div", { class: "sub" }, "Plugin " + (x.pluginVersion || "?") + (x.antixrayActive ? " · aktiv" : " · inaktiv"))),
+        el("td", {}, x.online ? x.players + " / " + x.maxPlayers : "–"),
+        el("td", {}, el("span", { class: "badge " + st[1] }, st[0])),
+        el("td", { class: "hide-sm" }, ago(x.lastSeen)),
+        el("td", { class: "right" }, el("span", { class: "actions" },
+          x.blocked
+            ? el("button", { class: "btn small", onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/block", { blocked: false }), "Server entsperrt") }, "Entsperren")
+            : el("button", { class: "btn small danger", onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/block", { blocked: true }), "Server gesperrt") }, "Sperren"),
+          !x.online ? el("button", { class: "btn small", title: "Aus der Liste entfernen",
+            onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/forget", {}), "Entfernt") }, "Entfernen") : null
+        ))
+      ));
+    }
+  }
+
+  function renderKeys(s) {
+    const body = $("#keys-body");
+    body.replaceChildren();
+    if (!s.keys.length) {
+      body.append(el("tr", {}, el("td", { colspan: 6, class: "empty" }, "Noch keine Keys. Oben einen erstellen.")));
+      return;
+    }
+    const keys = [...s.keys].sort((a, b) => b.createdAt - a.createdAt);
+    for (const k of keys) {
+      let st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
+      body.append(el("tr", {},
+        el("td", {}, el("div", {}, k.name || "–"), el("div", { class: "sub" }, "erstellt " + fmtDate(k.createdAt))),
+        el("td", {}, el("span", { class: "mono copy", title: "Klicken zum Kopieren", onclick: () => copy(k.key) }, k.key)),
+        el("td", {}, el("span", { class: "badge " + st[1] }, st[0])),
+        el("td", {}, k.serversOnline + " online",
+          el("div", { class: "sub" }, (k.maxServers ? "max. " + k.maxServers : "unbegrenzt") + " · " + k.serversTotal + " gesamt")),
+        el("td", { class: "hide-sm" }, k.expiresAt ? fmtDate(k.expiresAt) : "nie"),
+        el("td", { class: "right" }, el("span", { class: "actions" },
+          el("button", { class: "btn small", title: "Plugin-JAR mit diesem Key herunterladen",
+            onclick: () => download(k.key) }, "JAR"),
+          k.active
+            ? el("button", { class: "btn small danger", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: false }), "Key deaktiviert") }, "Deaktivieren")
+            : el("button", { class: "btn small", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: true }), "Key aktiviert") }, "Aktivieren"),
+          el("button", { class: "btn small danger", title: "Key löschen",
+            onclick: () => { if (confirm("Key \"" + (k.name || k.key) + "\" endgültig löschen?")) act(() => api("/api/admin/keys/" + enc(k.key) + "/delete", {}), "Key gelöscht"); } }, "Löschen")
+        ))
+      ));
+    }
+  }
+
+  function renderEvents(s) {
+    const ul = $("#events");
+    ul.replaceChildren();
+    if (!s.events.length) { ul.append(el("li", { class: "empty" }, "Noch nichts passiert.")); return; }
+    for (const e of s.events.slice(0, 100)) {
+      ul.append(el("li", {}, el("time", {}, fmtDate(e.time)), el("span", {}, e.text)));
+    }
+  }
+
+  let settingsFilled = false;
+  function renderSettings(s) {
+    $("#detected-url").textContent = s.settings.detectedUrl;
+    if (!settingsFilled) {
+      $("#public-url").value = s.settings.publicUrl;
+      $("#heartbeat").value = s.settings.heartbeatSeconds;
+      settingsFilled = true;
+    }
+    const n = $("#backup-note");
+    if (s.settings.gistBackup) {
+      n.className = "note"; n.textContent = "Datensicherung: aktiv (GitHub Gist). Keys bleiben auch nach einem Neustart erhalten.";
+    } else {
+      n.className = "note warn"; n.textContent = "Datensicherung: AUS. Auf Render (Gratis-Tarif) gehen Keys bei jedem Neustart verloren. GIST_ID und GITHUB_TOKEN setzen (siehe README).";
+    }
+  }
+
+  function download(key) {
+    const a = el("a", { href: "/api/admin/download?key=" + enc(key) + "&token=" + enc(token), download: "" });
+    document.body.append(a); a.click(); a.remove();
+  }
+
+  // ---------------------------------------------------------------- Ablauf
+  async function refresh() {
+    try {
+      render(await api("/api/admin/state"));
+      failures = 0;
+      $("#live").classList.remove("off"); $("#live-text").textContent = "Live";
+    } catch (e) {
+      if (++failures >= 2) { $("#live").classList.add("off"); $("#live-text").textContent = "Verbindung weg"; }
+    }
+  }
+
+  function showApp() {
+    $("#login").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+    settingsFilled = false;
+    refresh();
+    clearInterval(pollTimer);
+    pollTimer = setInterval(refresh, 2000);
+  }
+
+  function logout(callServer = true) {
+    if (callServer && token) fetch("/api/admin/logout", { method: "POST", headers: { Authorization: "Bearer " + token } }).catch(() => {});
+    token = ""; localStorage.removeItem("ax_token");
+    clearInterval(pollTimer);
+    $("#app").classList.add("hidden");
+    $("#login").classList.remove("hidden");
+  }
+
+  $("#login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("#login-error").textContent = "";
+    try {
+      const r = await api("/api/login", { password: $("#pw").value });
+      token = r.token; localStorage.setItem("ax_token", token);
+      $("#pw").value = "";
+      showApp();
+    } catch (e) { $("#login-error").textContent = e.message; }
+  });
+  $("#logout").addEventListener("click", () => logout(true));
+
+  document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("active", x === b));
+    document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== b.dataset.tab));
+  }));
+  $("#only-online").addEventListener("change", () => state && renderServers(state));
+
+  $("#global-switch").addEventListener("change", (ev) => {
+    const on = ev.target.checked;
+    if (!on && !confirm("AntiXray auf ALLEN Servern ausschalten?")) { ev.target.checked = true; return; }
+    act(() => api("/api/admin/settings", { globalEnabled: on }), on ? "Global eingeschaltet" : "Global ausgeschaltet");
+  });
+
+  $("#create-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    act(async () => {
+      const r = await api("/api/admin/keys", {
+        name: $("#new-name").value, maxServers: Number($("#new-max").value || 0), days: Number($("#new-days").value || 0)
+      });
+      $("#new-name").value = "";
+      copy(r.key);
+    }, "Key erstellt und kopiert");
+  });
+
+  $("#save-url").addEventListener("click", () => act(() => api("/api/admin/settings", { publicUrl: $("#public-url").value }), "Adresse gespeichert"));
+  $("#save-hb").addEventListener("click", () => act(() => api("/api/admin/settings", { heartbeatSeconds: Number($("#heartbeat").value) }), "Intervall gespeichert"));
+
+  if (token) showApp();
+})();
+</script>
+</body>
+</html>

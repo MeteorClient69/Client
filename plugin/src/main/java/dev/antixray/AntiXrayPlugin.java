@@ -72,6 +72,10 @@ public final class AntiXrayPlugin extends JavaPlugin {
         active = false;
     }
 
+    boolean isActive() {
+        return active;
+    }
+
     Settings settings() {
         return settings;
     }
@@ -80,20 +84,47 @@ public final class AntiXrayPlugin extends JavaPlugin {
         revealTask = Bukkit.getScheduler().runTaskTimer(this, masks::tick, 20L, settings.revealIntervalTicks);
 
         if (settings.useProtocolLib && Bukkit.getPluginManager().isPluginEnabled("ProtocolLib")) {
-            protocolLib = new ProtocolLibHook(this);
-            protocolLib.register(masks);
-            getLogger().info("ProtocolLib gefunden: Chunk-Pakete werden direkt erkannt.");
-        } else {
-            viewTracker = new ViewTracker(this, masks);
-            trackerTask = Bukkit.getScheduler().runTaskTimer(this, viewTracker::tick, 20L, 10L);
-            getLogger().info("Reiner Spigot-Modus aktiv (ProtocolLib nicht genutzt).");
+            try {
+                protocolLib = new ProtocolLibHook(this);
+                protocolLib.register(masks, this::fallBackToSpigotMode);
+                getLogger().info("ProtocolLib gefunden: Chunk-Pakete werden direkt erkannt.");
+                return;
+            } catch (RuntimeException | LinkageError e) {
+                protocolLib = null;
+                getLogger().warning("ProtocolLib konnte nicht genutzt werden (" + e + ").");
+            }
         }
+        startViewTracker();
+    }
+
+    private void startViewTracker() {
+        viewTracker = new ViewTracker(this, masks);
+        trackerTask = Bukkit.getScheduler().runTaskTimer(this, viewTracker::tick, 20L, 10L);
+        getLogger().info("Reiner Spigot-Modus aktiv (ProtocolLib nicht genutzt).");
+    }
+
+    /** ProtocolLib ist im Betrieb gescheitert: abmelden und Spigot-Modus starten. */
+    private void fallBackToSpigotMode() {
+        if (!active || protocolLib == null) return;
+        try {
+            protocolLib.unregister();
+        } catch (RuntimeException | LinkageError ignored) {
+            // egal, wir hören ohnehin auf
+        }
+        protocolLib = null;
+        startViewTracker();
     }
 
     private void stopTasks() {
         if (revealTask != null) revealTask.cancel();
         if (trackerTask != null) trackerTask.cancel();
-        if (protocolLib != null) protocolLib.unregister();
+        if (protocolLib != null) {
+            try {
+                protocolLib.unregister();
+            } catch (RuntimeException | LinkageError ignored) {
+                // ProtocolLib evtl. schon entladen
+            }
+        }
         revealTask = trackerTask = null;
         protocolLib = null;
         viewTracker = null;
