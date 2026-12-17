@@ -17,6 +17,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 
 /**
@@ -143,6 +144,10 @@ final class Store {
     private boolean importantDirty;
     private long lastGistSave;
 
+    /** Wird bei jeder wichtigen Änderung erhöht. Plugins warten per Long-Polling darauf. */
+    private long revision = 1;
+    private CompletableFuture<Long> nextChange = new CompletableFuture<>();
+
     Store(Path dataDir, Logger log) {
         this.log = log;
         this.file = dataDir.resolve("data.json");
@@ -224,7 +229,23 @@ final class Store {
 
     synchronized void markDirty(boolean important) {
         dirty = true;
-        if (important) importantDirty = true;
+        if (important) {
+            importantDirty = true;
+            // Alle wartenden Plugins sofort wecken.
+            revision++;
+            CompletableFuture<Long> done = nextChange;
+            nextChange = new CompletableFuture<>();
+            done.complete(revision);
+        }
+    }
+
+    synchronized long revision() {
+        return revision;
+    }
+
+    /** Wird erfüllt, sobald sich das nächste Mal etwas Wichtiges ändert. */
+    synchronized CompletableFuture<Long> nextChange() {
+        return nextChange;
     }
 
     /** Regelmäßig aufgerufen: schreibt die Datei und ggf. das Gist. */

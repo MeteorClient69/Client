@@ -240,7 +240,7 @@
             <input type="number" id="heartbeat" min="10" max="300">
             <button class="btn" id="save-hb" type="button">Speichern</button>
           </div>
-          <div class="hint">So schnell wirkt eine Sperre spätestens. Kleiner = schneller, aber mehr Anfragen.</div>
+          <div class="hint">Sperren wirken sofort über die Live-Verbindung. Dieses Intervall ist nur die Rückfallebene, falls sie abreißt, und bestimmt, wie oft Spielerzahlen aktualisiert werden.</div>
         </label>
         <div id="backup-note" class="note"></div>
       </div>
@@ -304,6 +304,8 @@
     catch (e) { toast(e.message); }
   }
   const enc = encodeURIComponent;
+  // Minecraft-Farbcodes (§a, §l, ...) ausblenden.
+  const plain = (t) => (t || "").replace(/§[0-9a-fk-orx]/gi, "").trim();
 
   const STATUS = {
     valid: ["gültig", "ok"], invalid: ["Key unbekannt", "bad"], revoked: ["Key deaktiviert", "bad"],
@@ -320,7 +322,7 @@
     $("#kill-title").textContent = g ? "Plugin ist global eingeschaltet" : "Plugin ist global AUSGESCHALTET";
     $("#kill-text").textContent = g
       ? "Alle Server mit gültigem Key dürfen AntiXray nutzen."
-      : "Auf keinem Server läuft AntiXray. Wirkt spätestens nach " + s.settings.heartbeatSeconds + " Sekunden.";
+      : "Auf keinem Server läuft AntiXray. Server mit Live-Verbindung schalten sofort ab.";
 
     $("#st-servers").textContent = s.stats.serversOnline;
     $("#st-players").textContent = s.stats.players;
@@ -351,7 +353,7 @@
         el("td", {}, el("span", { class: "dot" + (x.online ? " on" : ""), title: x.online ? "online" : "offline" })),
         el("td", {},
           el("div", { class: "mono" }, x.ip + (x.port ? ":" + x.port : "")),
-          el("div", { class: "sub" }, x.motd || "–")),
+          el("div", { class: "sub" }, plain(x.motd) || "–")),
         el("td", {}, x.keyName),
         el("td", { class: "hide-sm" }, el("div", {}, (x.software || "") + " " + (x.version || "")),
           el("div", { class: "sub" }, "Plugin " + (x.pluginVersion || "?") + (x.antixrayActive ? " · aktiv" : " · inaktiv"))),
@@ -359,6 +361,10 @@
         el("td", {}, el("span", { class: "badge " + st[1] }, st[0])),
         el("td", { class: "hide-sm" }, ago(x.lastSeen)),
         el("td", { class: "right" }, el("span", { class: "actions" },
+          x.lastStatus === "invalid" && /^[A-Za-z0-9-]{4,64}$/.test(x.key || "") && !s.keys.some(k => k.key === x.key)
+            ? el("button", { class: "btn small", title: "Den Key, den dieser Server sendet, als gültigen Key anlegen",
+                onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/adopt", {}), "Key übernommen") }, "Key übernehmen")
+            : null,
           x.blocked
             ? el("button", { class: "btn small", onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/block", { blocked: false }), "Server entsperrt") }, "Entsperren")
             : el("button", { class: "btn small danger", onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/block", { blocked: true }), "Server gesperrt") }, "Sperren"),

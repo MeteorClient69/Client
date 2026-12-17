@@ -63,6 +63,7 @@ final class LicenseManager {
     private static final int DEFAULT_INTERVAL_SECONDS = 30;
     private static final Pattern STATUS = Pattern.compile("\"status\"\\s*:\\s*\"([a-z]+)\"");
     private static final Pattern INTERVAL = Pattern.compile("\"interval\"\\s*:\\s*(\\d+)");
+    private static final Pattern REV = Pattern.compile("\"rev\"\\s*:\\s*(-?\\d+)");
 
     private final AntiXrayPlugin plugin;
     private final String baseUrl;
@@ -74,6 +75,13 @@ final class LicenseManager {
     private long lastValidAt;
     private int intervalSeconds = DEFAULT_INTERVAL_SECONDS;
     private int secondsSinceCheck;
+    /** Während einer laufenden Prüfung kam eine Änderung: danach erneut prüfen. */
+    private boolean recheck;
+
+    // Live-Verbindung (Long-Polling)
+    private volatile boolean running;
+    private volatile long knownRevision = -1;
+    private Thread liveThread;
 
     LicenseManager(AntiXrayPlugin plugin) {
         this.plugin = plugin;
@@ -131,15 +139,80 @@ final class LicenseManager {
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (++secondsSinceCheck >= intervalSeconds) checkNow();
         }, 20L, 20L);
+
+        running = true;
+        liveThread = new Thread(this::liveLoop, "AntiXray-Live");
+        liveThread.setDaemon(true);
+        liveThread.start();
     }
 
     void stop() {
         if (task != null) task.cancel();
         task = null;
+        running = false;
+        if (liveThread != null) liveThread.interrupt();
+        liveThread = null;
+    }
+
+    /**
+     * Hält eine Anfrage beim Lizenz-Server offen. Sobald dort etwas geändert wird
+     * (Key gesperrt, Server gesperrt, global aus ...), antwortet er sofort, und das
+     * Plugin prüft seine Lizenz direkt neu. So wirken Sperren in etwa einer Sekunde.
+     */
+    private void liveLoop() {
+        long backoff = 5_000;
+        while (running) {
+            try {
+                String body = "{\"serverId\":" + q(serverId) + ",\"rev\":" + knownRevision + "}";
+                HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/api/wait"))
+                        .timeout(Duration.ofSeconds(45))
+                        .header("Content-Type", "application/json")
+                        .header("User-Agent", "AntiXray")
+                        .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                        .build();
+                HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                Matcher m = REV.matcher(res.body());
+                if (res.statusCode() == 200 && m.find()) {
+                    long rev = Long.parseLong(m.group(1));
+                    if (rev != knownRevision) {
+                        boolean first = knownRevision == -1;
+                        knownRevision = rev;
+                        if (!first) runOnMain(this::checkNow);
+                    }
+                    backoff = 5_000;
+                    continue;
+                }
+                // z.B. älterer Lizenz-Server ohne /api/wait: selten erneut versuchen
+                backoff = res.statusCode() == 404 ? 300_000 : backoff;
+            } catch (InterruptedException e) {
+                return;
+            } catch (IOException | RuntimeException e) {
+                // Verbindung weg: unten warten und neu verbinden
+            }
+            try {
+                Thread.sleep(backoff);
+            } catch (InterruptedException e) {
+                return;
+            }
+            backoff = Math.min(backoff * 2, 60_000);
+        }
+    }
+
+    private void runOnMain(Runnable r) {
+        if (!running || !plugin.isEnabled()) return;
+        try {
+            Bukkit.getScheduler().runTask(plugin, r);
+        } catch (RuntimeException ignored) {
+            // Plugin wird gerade deaktiviert
+        }
     }
 
     void checkNow() {
-        if (baseUrl.isEmpty() || checking) return;
+        if (baseUrl.isEmpty()) return;
+        if (checking) {
+            recheck = true;
+            return;
+        }
         checking = true;
         secondsSinceCheck = 0;
         String key = plugin.getConfig().getString("license-key", "").trim();
@@ -154,6 +227,17 @@ final class LicenseManager {
 
     private void apply(Result r) {
         checking = false;
+        try {
+            applyResult(r);
+        } finally {
+            if (recheck) {
+                recheck = false;
+                checkNow();
+            }
+        }
+    }
+
+    private void applyResult(Result r) {
         intervalSeconds = Math.max(5, Math.min(600, r.interval));
         State next = r.state;
         if (next == State.VALID) {

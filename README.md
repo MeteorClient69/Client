@@ -50,7 +50,12 @@ Oder mit Docker: `docker build -t antixray-license . && docker run -p 8080:8080 
 * **Verlauf**: was wann passiert ist (neue Server, Sperren, Statuswechsel).
 * **Einstellungen**: öffentliche Adresse und Prüf-Intervall.
 
-Eine Sperre wirkt spätestens nach dem Prüf-Intervall (Standard 30 Sekunden).
+Sperren wirken **sofort** (etwa 1 Sekunde): Jedes Plugin hält eine Live-Verbindung zum
+Lizenz-Server offen und prüft seine Lizenz direkt neu, sobald du im Panel etwas änderst.
+Reißt die Verbindung ab, prüft das Plugin trotzdem alle 30 Sekunden.
+
+Meldet ein Server einen unbekannten Key (z.B. nachdem Keys verloren gingen), kannst du ihn
+mit **Key übernehmen** direkt wieder anlegen, ohne an den Minecraft-Server zu müssen.
 
 | Status im Panel | Bedeutung |
 |---|---|

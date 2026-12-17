@@ -20,7 +20,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -106,7 +109,7 @@ public final class LicenseServer {
     void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 64);
         server.createContext("/", this::handle);
-        server.setExecutor(Executors.newFixedThreadPool(8));
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
 
         ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
@@ -141,6 +144,8 @@ public final class LicenseServer {
                 send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
             } else if (path.equals("/api/check") && method.equals("POST")) {
                 handleCheck(ex);
+            } else if (path.equals("/api/wait") && method.equals("POST")) {
+                handleWait(ex);
             } else if (path.equals("/api/login") && method.equals("POST")) {
                 handleLogin(ex);
             } else if (path.startsWith("/api/admin/")) {
@@ -212,6 +217,31 @@ public final class LicenseServer {
         res.put("status", status);
         res.put("interval", interval);
         json(ex, 200, res);
+    }
+
+    /**
+     * Long-Polling: Das Plugin schickt die zuletzt bekannte Revision. Ist sie veraltet,
+     * kommt die Antwort sofort, sonst erst bei der nächsten Änderung (oder nach 25 s).
+     * Danach prüft das Plugin seine Lizenz sofort neu. So wirken Sperren in ~1 Sekunde.
+     */
+    private void handleWait(HttpExchange ex) throws IOException {
+        Map<String, Object> req = Json.parseObject(body(ex, 4096));
+        long known = Json.num(req, "rev", -1);
+        long current = store.revision();
+        CompletableFuture<Long> change = store.nextChange();
+        if (known == current) {
+            try {
+                current = change.get(25, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                current = store.revision();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (ExecutionException e) {
+                current = store.revision();
+            }
+        }
+        json(ex, 200, Map.of("rev", current));
     }
 
     /** Entscheidet, ob ein Server laufen darf. Aufruf nur mit Lock auf store. */
@@ -382,6 +412,19 @@ public final class LicenseServer {
                 case "block" -> {
                     s.blocked = Json.bool(req, "blocked", true);
                     store.event("server", "Server " + label + (s.blocked ? " gesperrt" : " entsperrt"));
+                }
+                case "adopt" -> {
+                    String k = s.key == null ? "" : s.key.trim();
+                    if (!k.matches("[A-Za-z0-9-]{4,64}")) throw new IllegalArgumentException("Dieser Server sendet keinen gültigen Key");
+                    if (store.keys.containsKey(k)) throw new IllegalArgumentException("Key existiert schon");
+                    Store.LicenseKey lk = new Store.LicenseKey();
+                    lk.key = k;
+                    lk.name = cut(s.motd.replaceAll("§.", "").trim().isEmpty() ? label : s.motd.replaceAll("§.", "").trim(), 60);
+                    lk.maxServers = 1;
+                    lk.createdAt = System.currentTimeMillis();
+                    store.keys.put(k, lk);
+                    s.blocked = false;
+                    store.event("key", "Key von Server " + label + " übernommen");
                 }
                 case "forget" -> {
                     store.servers.remove(id);

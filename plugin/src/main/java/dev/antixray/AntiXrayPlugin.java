@@ -88,6 +88,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
                 protocolLib = new ProtocolLibHook(this);
                 protocolLib.register(masks, this::fallBackToSpigotMode);
                 getLogger().info("ProtocolLib gefunden: Chunk-Pakete werden direkt erkannt.");
+                maskAlreadyLoadedChunks();
                 return;
             } catch (RuntimeException | LinkageError e) {
                 protocolLib = null;
@@ -95,6 +96,30 @@ public final class AntiXrayPlugin extends JavaPlugin {
             }
         }
         startViewTracker();
+    }
+
+    /**
+     * Beim (Wieder-)Einschalten: Chunks, die Spieler schon geladen haben, sofort maskieren.
+     * Im ProtocolLib-Modus kämen sonst nur neu gesendete Chunks dran. Verteilt über
+     * mehrere Ticks, damit es nicht ruckelt.
+     */
+    private void maskAlreadyLoadedChunks() {
+        int view = Bukkit.getViewDistance();
+        long delay = 1;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            org.bukkit.World world = player.getWorld();
+            int pcx = player.getLocation().getBlockX() >> 4;
+            int pcz = player.getLocation().getBlockZ() >> 4;
+            for (int cx = pcx - view; cx <= pcx + view; cx++) {
+                for (int cz = pcz - view; cz <= pcz + view; cz++) {
+                    if (!world.isChunkLoaded(cx, cz)) continue;
+                    int fx = cx, fz = cz;
+                    Bukkit.getScheduler().runTaskLater(this, () -> {
+                        if (active) masks.maskChunk(player, world, fx, fz);
+                    }, delay++ / 8 + 1); // 8 Chunks pro Tick
+                }
+            }
+        }
     }
 
     private void startViewTracker() {
