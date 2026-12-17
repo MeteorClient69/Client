@@ -63,8 +63,9 @@ public final class LicenseServer {
 
         Store store = new Store(dataDir, LOG);
         store.load();
-        if (store.gistEnabled()) LOG.info("GitHub-Gist-Sicherung ist aktiv.");
-        else LOG.warning("Keine Gist-Sicherung (GIST_ID/GITHUB_TOKEN fehlen). Auf Render gehen Daten beim Neustart verloren!");
+        if (store.gistEnabled()) LOG.info("GitHub-Gist-Sicherung ist eingerichtet.");
+        else LOG.info("Keine Gist-Sicherung, Daten liegen in " + dataDir.toAbsolutePath()
+                + " (auf Render nur mit Persistent Disk dauerhaft).");
 
         String password = envOr("ADMIN_PASSWORD", "");
         if (password.isEmpty()) {
@@ -136,7 +137,7 @@ public final class LicenseServer {
             if (path.equals("/") || path.equals("/index.html")) {
                 ex.getResponseHeaders().set("X-Frame-Options", "DENY");
                 send(ex, 200, "text/html; charset=utf-8", panelHtml);
-            } else if (path.equals("/health")) {
+            } else if (path.equals("/health") || path.equals("/healthz")) {
                 send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
             } else if (path.equals("/api/check") && method.equals("POST")) {
                 handleCheck(ex);
@@ -555,7 +556,12 @@ public final class LicenseServer {
 
     private static void send(HttpExchange ex, int code, String type, byte[] data) throws IOException {
         ex.getResponseHeaders().set("Content-Type", type);
-        ex.sendResponseHeaders(code, data.length == 0 ? -1 : data.length);
+        if (ex.getRequestMethod().equals("HEAD") || data.length == 0) {
+            // HEAD-Anfragen (z.B. Render-Prüfungen) bekommen nur Header, keinen Body.
+            ex.sendResponseHeaders(code, -1);
+            return;
+        }
+        ex.sendResponseHeaders(code, data.length);
         try (OutputStream os = ex.getResponseBody()) {
             os.write(data);
         }
