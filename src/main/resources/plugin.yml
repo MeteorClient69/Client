@@ -1,0 +1,18 @@
+name: AntiXray
+version: '${version}'
+main: dev.antixray.AntiXrayPlugin
+api-version: '1.21'
+softdepend: [ProtocolLib]
+description: Versteckt Erze, die nicht an Luft grenzen, vor dem Client.
+commands:
+  antixray:
+    description: AntiXray verwalten
+    usage: /antixray <reload|status>
+    permission: antixray.admin
+permissions:
+  antixray.admin:
+    description: Darf /antixray benutzen
+    default: op
+  antixray.bypass:
+    description: Sieht alle Erze (keine Maskierung)
+    default: false

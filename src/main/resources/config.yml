@@ -1,0 +1,62 @@
+# AntiXray-Konfiguration
+
+# Welten, in denen AntiXray aktiv ist. Leere Liste = alle Welten.
+worlds: []
+
+# Ab dieser Entfernung (Blöcke) werden versteckte Erze dem Spieler wieder gezeigt.
+# Klein halten (2-4), sonst können X-Ray-Clients Erze in der Nähe sehen.
+reveal-radius: 3
+
+# Wie oft (in Ticks) geprüft wird, ob Spieler nahe genug an versteckten Erzen sind.
+reveal-interval-ticks: 4
+
+# Nutzt ProtocolLib (falls installiert), um genau zu erkennen, wann ein Chunk
+# an einen Spieler gesendet wird. Ohne ProtocolLib wird ein reiner Spigot-Modus
+# verwendet, der Chunks in Sichtweite verfolgt und die Maskierung wiederholt.
+use-protocollib: true
+
+# Erze am Chunkrand werden nur maskiert, wenn der Nachbarchunk geladen ist.
+# Pro Dimension: welche Blöcke versteckt werden, bis zu welcher Höhe gescannt wird
+# und womit sie ersetzt werden.
+environments:
+  NORMAL:
+    max-y: 80
+    replacement: STONE
+    deepslate-replacement: DEEPSLATE
+    hidden-blocks:
+      - COAL_ORE
+      - DEEPSLATE_COAL_ORE
+      - IRON_ORE
+      - DEEPSLATE_IRON_ORE
+      - COPPER_ORE
+      - DEEPSLATE_COPPER_ORE
+      - GOLD_ORE
+      - DEEPSLATE_GOLD_ORE
+      - REDSTONE_ORE
+      - DEEPSLATE_REDSTONE_ORE
+      - LAPIS_ORE
+      - DEEPSLATE_LAPIS_ORE
+      - DIAMOND_ORE
+      - DEEPSLATE_DIAMOND_ORE
+      - EMERALD_ORE
+      - DEEPSLATE_EMERALD_ORE
+      - RAW_IRON_BLOCK
+      - RAW_COPPER_BLOCK
+      - CHEST
+      - TRAPPED_CHEST
+      - BARREL
+      - AMETHYST_BLOCK
+      - BUDDING_AMETHYST
+  NETHER:
+    max-y: 128
+    replacement: NETHERRACK
+    hidden-blocks:
+      - ANCIENT_DEBRIS
+      - NETHER_GOLD_ORE
+      - NETHER_QUARTZ_ORE
+      - GILDED_BLACKSTONE
+      - CHEST
+  THE_END:
+    max-y: 256
+    replacement: END_STONE
+    hidden-blocks: []
