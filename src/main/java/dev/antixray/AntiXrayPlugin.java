@@ -20,6 +20,8 @@ public final class AntiXrayPlugin extends JavaPlugin {
     private ViewTracker viewTracker;
     private BukkitTask revealTask;
     private BukkitTask trackerTask;
+    private LicenseManager license;
+    private boolean active;
 
     @Override
     public void onEnable() {
@@ -28,7 +30,10 @@ public final class AntiXrayPlugin extends JavaPlugin {
         masks = new MaskManager(this);
 
         getServer().getPluginManager().registerEvents(new BlockListener(masks), this);
-        startTasks();
+
+        license = new LicenseManager(this);
+        updateActive();
+        license.start();
 
         PluginCommand cmd = getCommand("antixray");
         if (cmd != null) {
@@ -39,9 +44,32 @@ public final class AntiXrayPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (license != null) license.stop();
+        if (masks != null) deactivate();
+    }
+
+    /** Schaltet das Anti-X-Ray an oder aus, je nach lokalem Schalter und Lizenz. */
+    void updateActive() {
+        boolean shouldRun = getConfig().getBoolean("enabled", true) && license.allowsRunning();
+        if (shouldRun && !active) {
+            startTasks();
+            active = true;
+            getLogger().info("AntiXray ist aktiv.");
+        } else if (!shouldRun && active) {
+            deactivate();
+            String why = !getConfig().getBoolean("enabled", true) ? "lokal ausgeschaltet" : "Lizenz: " + license.state().text;
+            getLogger().warning("AntiXray ist inaktiv (" + why + ").");
+        } else if (!shouldRun && license.state() != LicenseManager.State.PENDING) {
+            String why = !getConfig().getBoolean("enabled", true) ? "lokal ausgeschaltet" : "Lizenz: " + license.state().text;
+            getLogger().warning("AntiXray ist inaktiv (" + why + ").");
+        }
+    }
+
+    private void deactivate() {
         stopTasks();
         for (Player p : Bukkit.getOnlinePlayers()) masks.revealAll(p);
         masks.clear();
+        active = false;
     }
 
     Settings settings() {
@@ -76,22 +104,47 @@ public final class AntiXrayPlugin extends JavaPlugin {
         String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "reload" -> {
-                stopTasks();
-                for (Player p : Bukkit.getOnlinePlayers()) masks.revealAll(p);
-                masks.clear();
+                if (active) deactivate();
                 reloadConfig();
                 settings = Settings.load(getConfig(), getLogger());
-                startTasks();
-                sender.sendMessage(ChatColor.GREEN + "AntiXray neu geladen. Neue Chunks werden maskiert.");
+                updateActive();
+                license.checkNow();
+                sender.sendMessage(ChatColor.GREEN + "AntiXray neu geladen.");
+            }
+            case "on", "off" -> {
+                boolean on = sub.equals("on");
+                getConfig().set("enabled", on);
+                saveConfig();
+                updateActive();
+                if (on && !active) {
+                    sender.sendMessage(ChatColor.YELLOW + "Eingeschaltet, aber inaktiv: Lizenz " + license.state().text + ".");
+                } else {
+                    sender.sendMessage(on ? ChatColor.GREEN + "AntiXray eingeschaltet." : ChatColor.RED + "AntiXray ausgeschaltet.");
+                }
+            }
+            case "key" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Benutzung: /" + label + " key <Lizenz-Key>");
+                    return true;
+                }
+                getConfig().set("license-key", args[1].trim());
+                saveConfig();
+                license.checkNow();
+                sender.sendMessage(ChatColor.GRAY + "Key gespeichert, wird geprüft. Ergebnis mit /" + label + " status.");
             }
             case "status" -> {
                 String mode = protocolLib != null ? "ProtocolLib" : "Spigot";
-                sender.sendMessage(ChatColor.GRAY + "AntiXray: Modus " + ChatColor.WHITE + mode
-                        + ChatColor.GRAY + ", maskierte Blöcke: " + ChatColor.WHITE + masks.maskedCount()
-                        + ChatColor.GRAY + ", Aufdeck-Radius: " + ChatColor.WHITE + settings.revealRadius);
+                sender.sendMessage(ChatColor.GRAY + "AntiXray: " + (active ? ChatColor.GREEN + "aktiv" : ChatColor.RED + "inaktiv")
+                        + ChatColor.GRAY + " | Schalter: " + ChatColor.WHITE + (getConfig().getBoolean("enabled", true) ? "an" : "aus")
+                        + ChatColor.GRAY + " | Lizenz: " + ChatColor.WHITE + license.state().text);
+                if (active) {
+                    sender.sendMessage(ChatColor.GRAY + "Modus " + ChatColor.WHITE + mode
+                            + ChatColor.GRAY + ", maskierte Blöcke: " + ChatColor.WHITE + masks.maskedCount()
+                            + ChatColor.GRAY + ", Aufdeck-Radius: " + ChatColor.WHITE + settings.revealRadius);
+                }
             }
             default -> {
-                sender.sendMessage(ChatColor.RED + "Benutzung: /" + label + " <reload|status>");
+                sender.sendMessage(ChatColor.RED + "Benutzung: /" + label + " <status|on|off|key|reload>");
             }
         }
         return true;
@@ -100,7 +153,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("reload", "status").stream()
+            return List.of("status", "on", "off", "key", "reload").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         return List.of();

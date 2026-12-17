@@ -1,5 +1,11 @@
 # AntiXray-Konfiguration
 
+# Lokaler Schalter. Auch per /antixray on|off änderbar.
+enabled: true
+
+# Lizenz-Key. Auch per /antixray key <key> setzbar.
+license-key: ""
+
 # Welten, in denen AntiXray aktiv ist. Leere Liste = alle Welten.
 worlds: []
 

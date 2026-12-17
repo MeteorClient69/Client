@@ -7,7 +7,7 @@ description: Versteckt Erze, die nicht an Luft grenzen, vor dem Client.
 commands:
   antixray:
     description: AntiXray verwalten
-    usage: /antixray <reload|status>
+    usage: /antixray <status|on|off|key|reload>
     permission: antixray.admin
 permissions:
   antixray.admin:

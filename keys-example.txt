@@ -1,0 +1,10 @@
+# Beispiel für die Key-Liste. Diese Datei online ablegen (z.B. als GitHub Gist)
+# und den Raw-Link beim Bauen angeben: ./gradlew build -PlicenseUrl=<raw-link>
+#
+# Hauptschalter für ALLE Server. Auf false setzen = Plugin überall aus.
+enabled=true
+#
+# Pro Zeile ein SHA-256-Hash eines Keys (./gradlew genKey), danach optional ein Name.
+# Zeile löschen oder mit # auskommentieren = dieser Key ist gesperrt.
+# Es stehen nur Hashes drin, die Keys selbst kann man hier nicht ablesen.
+85b93e63a1556f50083ac0e8f001afaff8bed5749ca057403924665fc2c5d03b beispiel-server   # Key: TEST-KEY-12345

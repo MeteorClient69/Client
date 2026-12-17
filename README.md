@@ -27,10 +27,46 @@ angezeigt. X-Ray-Mods und Texturepacks sehen dann keine Erze im Gestein.
 
 | Befehl / Recht       | Bedeutung                                   |
 |----------------------|---------------------------------------------|
-| `/antixray status`   | Modus und Anzahl maskierter Blöcke          |
-| `/antixray reload`   | Konfiguration neu laden                     |
+| `/antixray status`   | Aktiv/inaktiv, Lizenzstatus, Modus          |
+| `/antixray on`/`off` | Plugin lokal ein- oder ausschalten          |
+| `/antixray key <key>`| Lizenz-Key setzen und sofort prüfen         |
+| `/antixray reload`   | Konfiguration neu laden, Lizenz neu prüfen  |
 | `antixray.admin`     | Darf `/antixray` benutzen (Standard: OP)    |
 | `antixray.bypass`    | Sieht alle Erze                             |
+
+## Key-System (Fernsteuerung)
+
+Damit bestimmst du selbst, wo und ob das Plugin läuft:
+
+1. Lege online eine Textdatei an, z.B. als **GitHub Gist**. Vorlage: `keys-example.txt`.
+2. Baue das Plugin mit dem **Raw-Link** dieser Datei. Er wird fest in die JAR eingebaut:
+   ```bash
+   ./gradlew build -PlicenseUrl=https://gist.githubusercontent.com/DEINNAME/ID/raw/keys.txt
+   ```
+   Wichtig: Nimm den Raw-Link **ohne** Commit-ID darin, sonst werden deine Änderungen nicht gesehen.
+3. Einen Key erzeugen:
+   ```bash
+   ./gradlew genKey
+   ```
+   Den **Key** gibst du dem Serverbetreiber. Den **Hash** trägst du in die Datei ein.
+4. Der Serverbetreiber setzt den Key mit `/antixray key <key>` oder in der `config.yml`.
+
+Was du in der Datei steuern kannst:
+
+* `enabled=false` schaltet das Plugin auf **allen** Servern aus.
+* Eine Hash-Zeile löschen oder mit `#` auskommentieren sperrt **diesen einen** Key.
+
+Das Plugin prüft beim Start und dann alle 10 Minuten. Solange es keinen gültigen Key
+hat, prüft es jede Minute. Bis zur ersten erfolgreichen Prüfung ist es inaktiv.
+Fällt der Key-Server bei einer schon gültigen Lizenz kurz aus, läuft es weiter.
+GitHub kann Raw-Dateien ein paar Minuten zwischenspeichern, Änderungen greifen also
+nicht immer sofort.
+
+Ohne `-PlicenseUrl` ist das Key-System aus und das Plugin läuft immer.
+
+**Hinweis:** Java-Plugins lassen sich dekompilieren. Wer sich Mühe gibt, kann die
+Prüfung entfernen. Das Key-System hält normale Nutzer ab, ist aber kein
+unknackbarer Schutz.
 
 ## Bauen
 
