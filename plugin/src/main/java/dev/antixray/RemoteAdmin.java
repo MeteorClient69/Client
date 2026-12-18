@@ -88,28 +88,46 @@ final class RemoteAdmin {
     }
 
     private void run(String id, String command) {
-        String first = command.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        if (first.startsWith("/")) first = first.substring(1);
+        String cmd = command.startsWith("/") ? command.substring(1) : command;
+        String first = cmd.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         if (blocked.contains(first)) {
             report(id, "Befehl \"" + first + "\" ist in der config.yml gesperrt.");
             return;
         }
+        // Befehle als echter Konsolen-Absender ausführen, damit auch Vanilla-Befehle
+        // (effect, deop, gamemode, give ...) funktionieren. Die Ausgabe fangen wir
+        // über einen kurzzeitigen Log4j-Appender aus dem Server-Log ab.
         CompletableFuture<String> done = new CompletableFuture<>();
+        LogCapture cap = LogCapture.attach();
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
-                CaptureSender sender = new CaptureSender();
                 try {
-                    boolean ok = Bukkit.dispatchCommand(sender, command.startsWith("/") ? command.substring(1) : command);
-                    String out = sender.output();
-                    if (out.isBlank()) out = ok ? "(Befehl ausgeführt, keine Ausgabe)" : "Unbekannter Befehl.";
-                    done.complete(out);
-                } catch (Exception ex) {
-                    done.complete("Fehler: " + ex.getMessage());
+                    boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                    done.complete(ok ? "ok" : "unknown");
+                } catch (Throwable ex) {
+                    String m = ex.getMessage();
+                    done.complete("err:" + ex.getClass().getSimpleName() + (m != null ? " " + m : ""));
                 }
             });
-            report(id, done.get(10, java.util.concurrent.TimeUnit.SECONDS));
+            String status = done.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            // Kurz warten, damit asynchron geschriebene Log-Zeilen noch ankommen.
+            sleep(350);
+            String logs = (cap == null) ? "" : cap.text();
+            String out;
+            if (!logs.isBlank()) {
+                out = logs;
+            } else if (status.startsWith("err:")) {
+                out = "Fehler beim Ausführen: " + status.substring(4);
+            } else if ("unknown".equals(status)) {
+                out = "Unbekannter Befehl.";
+            } else {
+                out = "(ausgeführt; keine Ausgabe im Log)";
+            }
+            report(id, out);
         } catch (Exception e) {
             report(id, "Konnte Befehl nicht ausführen: " + e.getMessage());
+        } finally {
+            if (cap != null) cap.detach();
         }
     }
 
@@ -174,5 +192,67 @@ final class RemoteAdmin {
             }
         }
         return b.append('"').toString();
+    }
+
+    /**
+     * Fängt Konsolen-Log-Zeilen über einen kurzzeitigen Log4j2-Appender ab.
+     * Spigot bringt Log4j2 zur Laufzeit mit. Alles ist mit try/catch abgesichert:
+     * Falls das Abfangen auf einer Server-Version nicht klappt, bleibt die
+     * Befehlsausführung trotzdem funktionsfähig (nur ohne Ausgabe).
+     */
+    private static final class LogCapture {
+        private final org.apache.logging.log4j.core.Logger logger;
+        private final org.apache.logging.log4j.core.Appender appender;
+        private final java.util.Queue<String> lines;
+
+        private LogCapture(org.apache.logging.log4j.core.Logger logger,
+                           org.apache.logging.log4j.core.Appender appender,
+                           java.util.Queue<String> lines) {
+            this.logger = logger;
+            this.appender = appender;
+            this.lines = lines;
+        }
+
+        static LogCapture attach() {
+            try {
+                org.apache.logging.log4j.core.Logger root =
+                        (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getRootLogger();
+                final java.util.Queue<String> q = new java.util.concurrent.ConcurrentLinkedQueue<>();
+                org.apache.logging.log4j.core.appender.AbstractAppender app =
+                        new org.apache.logging.log4j.core.appender.AbstractAppender(
+                                "AntiXrayCapture-" + System.nanoTime(), null, null, true,
+                                org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                            @Override
+                            public void append(org.apache.logging.log4j.core.LogEvent e) {
+                                try {
+                                    String msg = (e.getMessage() == null) ? null : e.getMessage().getFormattedMessage();
+                                    if (msg != null && !msg.isBlank()) q.add(msg);
+                                } catch (Throwable ignored) {
+                                    // einzelne Zeile verwerfen
+                                }
+                            }
+                        };
+                app.start();
+                root.addAppender(app);
+                return new LogCapture(root, app, q);
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+
+        String text() {
+            String s = String.join("\n", lines);
+            // Minecraft-Farbcodes (Paragraph-Zeichen) entfernen.
+            return s.replaceAll("\u00a7[0-9A-Fa-fK-Ok-orR]", "").strip();
+        }
+
+        void detach() {
+            try {
+                logger.removeAppender(appender);
+                appender.stop();
+            } catch (Throwable ignored) {
+                // egal
+            }
+        }
     }
 }

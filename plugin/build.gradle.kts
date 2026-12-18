@@ -21,6 +21,8 @@ dependencies {
     compileOnly("org.spigotmc:spigot-api:$spigotApiVersion")
     // Optional zur Laufzeit (softdepend). Nur zum Kompilieren nötig.
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0") { isTransitive = false }
+    // Nur zum Kompilieren: Spigot bringt Log4j2 zur Laufzeit selbst mit.
+    compileOnly("org.apache.logging.log4j:log4j-core:2.19.0")
 }
 
 java {
