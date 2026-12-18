@@ -93,6 +93,7 @@ final class RemoteAdmin {
         String first = cmd.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         if (first.equals("axinv")) { handleInv(id, cmd); return; }
         if (first.equals("axmap")) { handleMap(id, cmd); return; }
+        if (first.equals("axstress")) { onMainJson(id, () -> plugin.stress().handle(cmd)); return; }
         if (blocked.contains(first)) {
             report(id, "Befehl \"" + first + "\" ist in der config.yml gesperrt.");
             return;

@@ -227,6 +227,29 @@
   .fun-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 7px; }
   .fun-btn { text-align: center; }
   .fun-foot { padding: 13px 18px 17px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); margin-top: 8px; }
+  .st-card { max-width: 620px; }
+  .st-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+  .st-run { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
+  .st-run.on { color: #0a140d; background: #52dd96; }
+  .st-run.off { color: var(--muted); background: var(--panel2); border: 1px solid var(--line2); }
+  .st-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 9px; margin-bottom: 14px; }
+  .st-metric { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .st-k { font-size: 10.5px; color: var(--faint); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .st-v { font-size: 18px; font-weight: 700; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+  .st-bar { height: 5px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+  .st-bar-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+  .st-row { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; margin-bottom: 9px; }
+  .st-row-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .st-row-head small { color: var(--muted); font-size: 11.5px; }
+  .st-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .st-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  .st-num { width: 92px; background: #070a0d; border: 1px solid var(--line2); border-radius: 8px; color: var(--text); padding: 7px 9px; font-family: var(--mono); font-size: 13px; }
+  .st-fields .btn { margin-left: auto; }
+  .st-warn { background: rgba(246,192,82,.09); border: 1px solid rgba(246,192,82,.3); color: #f6c052; border-radius: 10px; padding: 9px 12px; font-size: 11.5px; margin: 4px 0 12px; }
+  .st-logwrap { margin-top: 6px; }
+  .st-log { background: #070a0d; border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 8px 11px; max-height: 120px; overflow: auto;
+    font-family: var(--mono); font-size: 11.5px; color: #cfe8d8; margin-top: 5px; }
+  .st-stop { width: 100%; font-weight: 700; letter-spacing: .04em; }
   .console { background: #070a0d; border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 12px 14px; height: 210px; overflow: auto;
     font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: #cfe8d8; }
   .console .cmd { color: var(--accent); }
@@ -882,6 +905,7 @@
 
       el("div", { class: "modal-actions" },
         el("button", { class: "btn", onclick: () => { runCmd("list"); } }, "Spielerliste"),
+        el("button", { class: "btn", title: "Server-Lasttest (CPU/RAM/TPS) zum Prüfen der Ressourcen", onclick: () => openStress(sid, x.ip + (x.port ? ":" + x.port : "")) }, "Stresstest"),
         el("button", { class: "btn", onclick: () => { m.classList.remove("wide"); closeModal(); } }, "Schließen"))
     );
     paintAx();
@@ -913,6 +937,104 @@
       if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); }
     });
     document.body.append(back);
+  }
+
+  // ---------------------------------------------------------------- Server-Lasttest
+  function openStress(sid, label) {
+    const back = el("div", { class: "fun-backdrop" });
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const close = () => { clearInterval(tmr); document.removeEventListener("keydown", esc); back.remove(); };
+
+    // Eingaben (regelbare Stärke + Dauer)
+    const num = (val, min, max, step) => el("input", { type: "number", value: val, min, max, step: step || 1, class: "st-num" });
+    const cpuN = num(2, 1, 64), cpuS = num(30, 1, 300);
+    const ramN = num(512, 16, 65536, 16), ramS = num(30, 1, 300);
+    const tpsN = num(25, 1, 45), tpsS = num(20, 1, 300);
+
+    let metricsEl, headEl, logEl;
+    const log = (t) => {
+      const d = el("div", {}, new Date().toLocaleTimeString("de-DE") + "  " + t);
+      logEl.prepend(d);
+    };
+
+    const call = async (cmd, note) => {
+      try {
+        const r = await invApi(sid, cmd);
+        if (r && r.ok === false) { log("Fehler: " + (r.error || "unbekannt")); return; }
+        if (note) log(note);
+        paint(r);
+      } catch (e) { log("Fehler: " + e.message); }
+    };
+
+    const startCpu = () => call("axstress start cpu " + (cpuN.value | 0) + " " + (cpuS.value | 0), "CPU-Last gestartet: " + (cpuN.value | 0) + " Threads für " + (cpuS.value | 0) + "s");
+    const startRam = () => call("axstress start ram " + (ramN.value | 0) + " " + (ramS.value | 0), "RAM-Last angefordert: " + (ramN.value | 0) + " MB für " + (ramS.value | 0) + "s");
+    const startTps = () => call("axstress start tps " + (tpsN.value | 0) + " " + (tpsS.value | 0), "TPS-Last gestartet: " + (tpsN.value | 0) + " ms/Tick für " + (tpsS.value | 0) + "s");
+    const stopAll = () => call("axstress stop", "Alles gestoppt.");
+
+    const bar = (frac, color) => {
+      frac = Math.max(0, Math.min(1, frac));
+      return el("div", { class: "st-bar" }, el("div", { class: "st-bar-fill", style: "width:" + (frac * 100).toFixed(0) + "%;background:" + color }));
+    };
+    const pct = (v) => (v < 0 || v == null) ? "–" : (v * 100).toFixed(0) + "%";
+
+    function paint(r) {
+      if (!r || !r.m) return;
+      const m = r.m;
+      const tpsColor = m.tps >= 18 ? "#52dd96" : m.tps >= 12 ? "#f6c052" : "#ff6b6b";
+      const ramFrac = m.ramMaxMb ? m.ramUsedMb / m.ramMaxMb : 0;
+      const ramColor = ramFrac < 0.75 ? "#52dd96" : ramFrac < 0.9 ? "#f6c052" : "#ff6b6b";
+      headEl.replaceChildren(
+        el("span", { class: "st-run " + (r.running ? "on" : "off") }, r.running ? "läuft" : "bereit"),
+        r.running ? el("span", { class: "muted" }, "noch " + r.secsLeft + "s"
+          + (r.cpuThreads ? " · CPU " + r.cpuThreads + "T" : "")
+          + (r.ramHeldMb ? " · RAM +" + r.ramHeldMb + "MB" : "")
+          + (r.tpsMs ? " · TPS +" + r.tpsMs + "ms" : "")) : el("span", { class: "muted" }, r.cores + " CPU-Kerne"));
+      metricsEl.replaceChildren(
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "TPS"),
+          el("div", { class: "st-v", style: "color:" + tpsColor }, (m.tps != null ? m.tps.toFixed(1) : "–")), bar(m.tps / 20, tpsColor)),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "RAM"),
+          el("div", { class: "st-v" }, m.ramUsedMb + " / " + m.ramMaxMb + " MB"), bar(ramFrac, ramColor)),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "CPU (Prozess)"),
+          el("div", { class: "st-v" }, pct(m.cpu)), bar(m.cpu, "#35c6d6")),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "CPU (System)"),
+          el("div", { class: "st-v" }, pct(m.sys)), bar(m.sys, "#8a7dff")),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "Spieler"), el("div", { class: "st-v" }, m.players)),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "Entities"), el("div", { class: "st-v" }, m.entities)),
+        el("div", { class: "st-metric" }, el("div", { class: "st-k" }, "Chunks"), el("div", { class: "st-v" }, m.chunks)));
+    }
+
+    const row = (title, hint, n, nLabel, s, onStart) =>
+      el("div", { class: "st-row" },
+        el("div", { class: "st-row-head" }, el("b", {}, title), el("small", {}, hint)),
+        el("div", { class: "st-fields" },
+          el("label", {}, nLabel, n),
+          el("label", {}, "Dauer (s)", s),
+          el("button", { class: "btn primary", onclick: onStart }, "Start")));
+
+    const card = el("div", { class: "fun-card st-card" },
+      el("div", { class: "fun-head" },
+        el("h4", {}, "Server-Lasttest"),
+        el("button", { class: "fun-x", title: "Schließen", onclick: close }, "\u2715")),
+      el("div", { class: "fun-body" },
+        el("div", { class: "muted", style: "margin-bottom:6px" }, label + " — erzeugt gezielt Last, um die zugewiesenen Ressourcen zu prüfen. Alles ist gedeckelt und stoppt automatisch."),
+        headEl = el("div", { class: "st-head" }),
+        metricsEl = el("div", { class: "st-metrics" }),
+        row("CPU-Last", "Rechenlast auf mehreren Kernen. Threads = Stärke.", cpuN, "Threads", cpuS, startCpu),
+        row("RAM-Last", "Belegt Arbeitsspeicher (bis Sicherheitsabstand).", ramN, "MB", ramS, startRam),
+        row("TPS-Last", "Bremst den Server-Tick. ms/Tick = Stärke (max. 45).", tpsN, "ms/Tick", tpsS, startTps),
+        el("div", { class: "st-warn" }, "Hinweis: Nur auf dem eigenen Server und am besten außerhalb der Stoßzeiten. TPS-Last lässt den Server für alle ruckeln; RAM wird nie über einen Sicherheitsabstand hinaus belegt. Notiere die Live-Werte zur Dokumentation."),
+        el("div", { class: "st-logwrap" }, el("div", { class: "st-k" }, "Protokoll"), logEl = el("div", { class: "st-log" }))),
+      el("div", { class: "fun-foot" },
+        el("button", { class: "btn danger st-stop", onclick: stopAll }, "ALLES STOPPEN")));
+
+    back.append(card);
+    back.addEventListener("click", (e) => { if (e.target === back) close(); });
+    document.addEventListener("keydown", esc);
+    document.body.append(back);
+
+    const tick = () => invApi(sid, "axstress status").then(paint).catch(() => {});
+    tick();
+    const tmr = setInterval(tick, 2000);
   }
 
   // ---------------------------------------------------------------- Live-Karte

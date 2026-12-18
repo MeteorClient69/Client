@@ -23,10 +23,17 @@ public final class AntiXrayPlugin extends JavaPlugin {
     private LicenseManager license;
     private RemoteAdmin remoteAdmin;
     private ActionMonitor monitor;
+    private StressTest stress;
 
     /** Gesammelte Live-Meldungen fürs Panel abholen (leert die Warteschlange). */
     String drainMonitorEvents(int max) {
         return monitor != null ? monitor.drain(max) : "[]";
+    }
+
+    /** Server-Lasttest (CPU/RAM/TPS) fürs Admin-Panel. */
+    StressTest stress() {
+        if (stress == null) stress = new StressTest(this);
+        return stress;
     }
     private OreFinder oreFinder;
     private boolean active;
@@ -71,6 +78,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (remoteAdmin != null) remoteAdmin.stop();
+        if (stress != null) stress.stopAll();
         if (oreFinder != null) oreFinder.stopAll();
         if (license != null) license.stop();
         if (masks != null) deactivate();
