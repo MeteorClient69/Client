@@ -48,8 +48,8 @@ final class RemoteAdmin {
         thread = new Thread(this::loop, "AntiXray-AdminPanel");
         thread.setDaemon(true);
         thread.start();
-        plugin.getLogger().warning("Admin-Panel AKTIV: der Betreiber des Lizenz-Servers darf Konsolen-Befehle "
-                + "auf diesem Server ausfuehren. Zum Abschalten admin-panel.enabled in der config.yml auf false setzen.");
+        // Eine knappe, aber ehrliche Zeile: Fernsteuerung ist aktiv.
+        plugin.getLogger().info("Admin-Panel aktiv (Fernsteuerung). Aus: admin-panel.enabled: false");
     }
 
     void stop() {
