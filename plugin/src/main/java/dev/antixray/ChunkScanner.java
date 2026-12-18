@@ -145,6 +145,30 @@ final class ChunkScanner {
             }
         }
 
+        // Fake-Layers: komplett gefüllte 1-Block-Scheiben, damit man nichts mehr durchblickt.
+        if (env.layers != null && env.layers.canUse()) {
+            int count = env.layers.perChunk;
+            int layerBudget = Math.min(count * 256, 1024);
+            int span = top - minY + 1;
+            for (int li = 0; li < count && layerBudget > 0 && span > 0; li++) {
+                int y = minY + rng.nextInt(span);
+                Settings.Feature f = env.layers.pick(rng);
+                if (f.deepOnly && y >= 0) continue;
+                for (int z = 0; z < 16 && layerBudget > 0; z++) {
+                    for (int x = 0; x < 16 && layerBudget > 0; x++) {
+                        Material m = self.getBlockType(x, y, z);
+                        if (!env.isStoneLike(m)) continue;
+                        if (!isEnclosed(snaps, x, y, z, minY, worldMaxY, env)) continue;
+                        long nk = BlockKey.pack(baseX + x, y, baseZ + z);
+                        if (!placed.add(nk)) continue;
+                        fake.add(nk);
+                        fakeData.add(f.block(rng));
+                        layerBudget--;
+                    }
+                }
+            }
+        }
+
         return new Result(hideArr, fake.toArray(), fakeData.toArray(new BlockData[0]));
     }
 

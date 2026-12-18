@@ -98,13 +98,14 @@ public final class Settings {
         private final int[] fakeCumWeights;
         private final int fakeTotalWeight;
 
-        // Fake-Strukturen (dimensionsübergreifend gleich)
+        // Fake-Strukturen und Fake-Layers (dimensionsübergreifend gleich)
         final FakeStructures structures;
+        final FakeStructures layers;
 
         Env(int maxY, Set<Material> hidden, BlockData replacement, BlockData deepslateReplacement,
             boolean fakeOres, int fakePerChunk, int fakeMaxVein, Set<Material> stoneLike,
             BlockData[] fakeData, BlockData[] fakeDataDeep, int[] fakeCumWeights, int fakeTotalWeight,
-            FakeStructures structures) {
+            FakeStructures structures, FakeStructures layers) {
             this.maxY = maxY;
             this.hidden = hidden;
             this.replacement = replacement;
@@ -118,6 +119,7 @@ public final class Settings {
             this.fakeCumWeights = fakeCumWeights;
             this.fakeTotalWeight = fakeTotalWeight;
             this.structures = structures;
+            this.layers = layers;
         }
 
         boolean isHidden(Material m) {
@@ -189,6 +191,10 @@ public final class Settings {
         int structPerChunk = Math.max(0, Math.min(16, cfg.getInt("fake-structures.per-chunk", 2)));
         FakeStructures structures = buildStructures(structOn, structPerChunk, log);
 
+        boolean layerOn = cfg.getBoolean("fake-layers.enabled", true);
+        int layerCount = Math.max(0, Math.min(32, cfg.getInt("fake-layers.count", 4)));
+        FakeStructures layers = buildLayers(layerOn, layerCount);
+
         Map<World.Environment, Env> envs = new EnumMap<>(World.Environment.class);
         ConfigurationSection sec = cfg.getConfigurationSection("environments");
         if (sec != null) {
@@ -217,7 +223,7 @@ public final class Settings {
                 BlockData deepRepl = deep == null ? null : parseBlock(deep, Material.DEEPSLATE, log);
 
                 envs.put(environment, buildEnv(environment, e.getInt("max-y", 64), hidden, repl, deepRepl,
-                        fakeOn, fakePerChunk, fakeMaxVein, structures));
+                        fakeOn, fakePerChunk, fakeMaxVein, structures, layers));
             }
         }
         return new Settings(worlds, radius, interval, useProtocolLib, envs);
@@ -225,7 +231,8 @@ public final class Settings {
 
     private static Env buildEnv(World.Environment environment, int maxY, Set<Material> hidden,
                                 BlockData repl, BlockData deepRepl,
-                                boolean fakeOn, int fakePerChunk, int fakeMaxVein, FakeStructures structures) {
+                                boolean fakeOn, int fakePerChunk, int fakeMaxVein,
+                                FakeStructures structures, FakeStructures layers) {
         List<Material> pool = new ArrayList<>();
         for (Material m : hidden) {
             String n = m.name();
@@ -260,7 +267,39 @@ public final class Settings {
         Set<Material> stoneLike = stoneLikeFor(environment, repl, deepRepl);
 
         return new Env(maxY, hidden, repl, deepRepl, fakeOn, fakePerChunk, fakeMaxVein,
-                stoneLike, fakeData, fakeDataDeep, cum, total, structures);
+                stoneLike, fakeData, fakeDataDeep, cum, total, structures, layers);
+    }
+
+    /** Themen für komplett gefüllte 1-Block-Scheiben (Layers). */
+    private static FakeStructures buildLayers(boolean enabled, int count) {
+        List<Feature> list = new ArrayList<>();
+        if (enabled && count > 0) {
+            // Volle Erz-Scheiben
+            layerFill(list, "DIAMOND_ORE", 10);
+            layerFill(list, "EMERALD_ORE", 8);
+            layerFill(list, "GOLD_ORE", 10);
+            layerFill(list, "REDSTONE_ORE", 10);
+            layerFill(list, "LAPIS_ORE", 8);
+            layerFill(list, "IRON_ORE", 10);
+            layerFill(list, "COAL_ORE", 10);
+            layerFill(list, "ANCIENT_DEBRIS", 6);
+            // Luft-Schnitte (wie durchgeschnitten)
+            layerFill(list, "AIR", 18);
+            // Ancient-City-Scheibe (mit Streuung)
+            addFeature(list, "SCULK", new String[]{"SCULK_CATALYST", "SCULK_SHRIEKER", "SCULK_SENSOR", "REINFORCED_DEEPSLATE"}, 10, 1, 1, 12, false);
+            // Schatz- und Unsinns-Scheiben
+            layerFill(list, "GOLD_BLOCK", 6);
+            layerFill(list, "DIAMOND_BLOCK", 5);
+            layerFill(list, "EMERALD_BLOCK", 5);
+            layerFill(list, "NETHERITE_BLOCK", 4);
+            layerFill(list, "SPAWNER", 3);
+        }
+        return new FakeStructures(enabled, count, list);
+    }
+
+    private static void layerFill(List<Feature> list, String fillName, int weight) {
+        BlockData f = bd(fillName);
+        if (f != null) list.add(new Feature(f, new BlockData[0], 0, 1, 1, weight, false));
     }
 
     // ------------------------------------------------------------------ Fake-Strukturen

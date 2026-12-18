@@ -23,6 +23,9 @@ fake-ores:
 fake-structures:
   enabled: true
   per-chunk: 2
+fake-layers:
+  enabled: true
+  count: 4
 environments:
   NORMAL:
     max-y: 80
