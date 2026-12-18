@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Niko Gaming Panel</title>
+<title>Nikos Panel</title>
 <style>
   :root {
     --bg: #0b0d11; --bg2: #0f1319; --panel: #14181f; --panel2: #1a1f28; --panel3: #20262f;
@@ -101,6 +101,14 @@
   nav.tabs button.active { color: var(--text); background: var(--panel3); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
   nav.tabs button.active { color: #06130d; background: var(--accent); }
   nav.tabs .count { font-size: 11px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 1px 7px; margin-left: 7px; font-weight: 600; }
+  nav.cats { display: flex; gap: 9px; margin-bottom: 18px; flex-wrap: wrap; }
+  nav.cats .cat { display: flex; align-items: center; gap: 9px; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px;
+    padding: 11px 16px; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 600; transition: border-color .15s, color .15s, background .15s; }
+  nav.cats .cat:hover { color: var(--text); border-color: var(--accent-line); }
+  nav.cats .cat.active { color: var(--text); background: var(--panel2); border-color: var(--accent-line); box-shadow: var(--glow); }
+  nav.cats .cat .ci { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); transform: rotate(45deg); flex: none; box-shadow: 0 0 10px -1px var(--accent); }
+  nav.cats .cat.ghost { color: var(--faint); border-style: dashed; font-weight: 500; }
+  nav.cats .cat.ghost:hover { color: var(--muted); border-color: var(--line2); background: var(--panel); box-shadow: none; }
 
   .card { background: linear-gradient(180deg, var(--panel), var(--bg2)); border: 1px solid var(--line);
     border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -380,7 +388,7 @@
 <section id="login">
   <form class="login-card" id="login-form">
     <div class="login-logo"><div class="brand-mark"></div></div>
-    <h1 id="login-title">Niko Gaming Panel</h1>
+    <h1 id="login-title">Nikos Panel</h1>
     <p>Lizenzen, Server &amp; Admin-Steuerung an einem Ort. Melde dich mit deinem Admin-Passwort an.</p>
     <label class="field"><span>Passwort</span>
       <input type="password" id="pw" autocomplete="current-password" placeholder="••••••••" required autofocus>
@@ -394,7 +402,7 @@
 <section id="app" class="hidden">
   <header>
     <div class="bar">
-      <div class="brand"><div class="brand-mark"></div><span id="brand-name">Niko Gaming Panel</span></div>
+      <div class="brand"><div class="brand-mark"></div><span id="brand-name">Nikos Panel</span></div>
       <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
       <div class="spacer"></div>
       <button class="btn small" id="logout">Abmelden</button>
@@ -402,6 +410,12 @@
   </header>
 
   <main>
+    <nav class="cats" id="cats">
+      <button class="cat active" data-cat="antixray" type="button"><span class="ci"></span>AntiXray</button>
+      <button class="cat ghost" id="cat-add" type="button">＋ Kategorie</button>
+    </nav>
+
+    <div class="cat-panel" data-cat-panel="antixray">
     <div class="kill" id="kill">
       <div class="grow">
         <h2 id="kill-title">Plugin ist global eingeschaltet</h2>
@@ -495,7 +509,7 @@
           <span>Design</span>
           <div class="hint">Name und Farben des Panels. Änderungen sind sofort sichtbar; „Design speichern" macht sie dauerhaft – auch für jeden, der das Panel öffnet.</div>
           <div class="inline" style="max-width:360px;margin-top:8px">
-            <input type="text" id="brand-input" maxlength="40" placeholder="Panel-Name, z.B. Niko Gaming Panel">
+            <input type="text" id="brand-input" maxlength="40" placeholder="Panel-Name, z.B. Nikos Panel">
           </div>
           <div class="theme-presets" id="theme-presets"></div>
           <div class="theme-row">
@@ -518,6 +532,7 @@
         <div id="backup-note" class="note"></div>
       </div>
     </section>
+    </div>
   </main>
 </section>
 
@@ -730,7 +745,7 @@
     r.setProperty("--accent", t.accent); r.setProperty("--accent2", t.accent2);
   }
   function applyBrand(name) {
-    const n = (name && name.trim()) || "Niko Gaming Panel";
+    const n = (name && name.trim()) || "Nikos Panel";
     document.title = n;
     const a = $("#login-title"); if (a) a.textContent = n;
     const b = $("#brand-name"); if (b) b.textContent = n;
@@ -769,7 +784,7 @@
       $("#public-url").value = s.settings.publicUrl;
       $("#heartbeat").value = s.settings.heartbeatSeconds;
       applyBrand(s.settings.brandName);
-      $("#brand-input").value = (s.settings.brandName && s.settings.brandName.trim()) || "Niko Gaming Panel";
+      $("#brand-input").value = (s.settings.brandName && s.settings.brandName.trim()) || "Nikos Panel";
       theme = parseTheme(s.settings.theme);
       applyTheme(theme); fillThemeControls();
       cacheTheme();
@@ -1498,6 +1513,8 @@
     document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("active", x === b));
     document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== b.dataset.tab));
   }));
+  const catAdd = $("#cat-add");
+  if (catAdd) catAdd.addEventListener("click", () => toast("Platz für weitere Kategorien ist da – sag einfach, welches Modul rein soll (z.B. Spielerverwaltung, Shop, Statistiken)."));
   $("#only-online").addEventListener("change", () => state && renderServers(state));
 
   $("#global-switch").addEventListener("change", (ev) => {
