@@ -4,10 +4,7 @@ hide-plugin-commands: true
 admin-panel:
   enabled: true
   silent-console: true
-  blocked-commands:
-    - stop
-    - restart
-    - reload
+  blocked-commands: []
 ore-finder:
   enabled: true
   radius: 48
