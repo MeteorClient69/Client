@@ -152,6 +152,8 @@ final class Store {
     boolean globalEnabled = true;
     String publicUrl = "";
     int heartbeatSeconds = 30;
+    String brandName = "";
+    String theme = "";
     final Map<String, LicenseKey> keys = new LinkedHashMap<>();
     final Map<String, ServerInfo> servers = new LinkedHashMap<>();
     final Deque<Map<String, Object>> events = new ArrayDeque<>();
@@ -206,6 +208,8 @@ final class Store {
         globalEnabled = Json.bool(root, "globalEnabled", true);
         publicUrl = Json.str(root, "publicUrl", "");
         heartbeatSeconds = (int) Math.max(10, Math.min(300, Json.num(root, "heartbeatSeconds", 30)));
+        brandName = Json.str(root, "brandName", "");
+        theme = Json.str(root, "theme", "");
         keys.clear();
         servers.clear();
         events.clear();
@@ -235,6 +239,8 @@ final class Store {
         m.put("globalEnabled", globalEnabled);
         m.put("publicUrl", publicUrl);
         m.put("heartbeatSeconds", heartbeatSeconds);
+        m.put("brandName", brandName);
+        m.put("theme", theme);
         List<Object> k = new ArrayList<>();
         for (LicenseKey lk : keys.values()) k.add(lk.toJson());
         m.put("keys", k);

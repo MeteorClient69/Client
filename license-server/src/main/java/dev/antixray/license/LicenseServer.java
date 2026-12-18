@@ -433,6 +433,12 @@ public final class LicenseServer {
                     if (req.containsKey("heartbeatSeconds")) {
                         store.heartbeatSeconds = (int) Math.max(10, Math.min(300, Json.num(req, "heartbeatSeconds", 30)));
                     }
+                    if (req.containsKey("brandName")) {
+                        store.brandName = cut(Json.str(req, "brandName", "").trim(), 40);
+                    }
+                    if (req.containsKey("theme")) {
+                        store.theme = cut(Json.str(req, "theme", ""), 400);
+                    }
                     store.markDirty(true);
                 }
                 json(ex, 200, state(ex));
@@ -614,6 +620,8 @@ public final class LicenseServer {
             settings.put("detectedUrl", detectedUrl(ex));
             settings.put("heartbeatSeconds", store.heartbeatSeconds);
             settings.put("gistBackup", store.gistEnabled());
+            settings.put("brandName", store.brandName);
+            settings.put("theme", store.theme);
             m.put("now", now);
             m.put("settings", settings);
             m.put("stats", Map.of("keys", store.keys.size(), "serversOnline", online, "players", players));

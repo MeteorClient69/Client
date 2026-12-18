@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AntiXray Lizenz-Panel</title>
+<title>Niko Gaming Panel</title>
 <style>
   :root {
     --bg: #0b0d11; --bg2: #0f1319; --panel: #14181f; --panel2: #1a1f28; --panel3: #20262f;
     --line: #272e39; --line2: #333c49;
     --text: #eef1f6; --muted: #9aa4b2; --faint: #6b7483;
-    --accent: #52dd96; --accent2: #35c6d6; --accent-dim: #112e22; --accent-line: #1f5e42;
+    --accent: #52dd96; --accent2: #35c6d6;
+    --accent-dim: color-mix(in srgb, var(--accent) 16%, var(--bg));
+    --accent-line: color-mix(in srgb, var(--accent) 40%, var(--bg));
     --danger: #ff6b6b; --danger-dim: #381a1e; --danger-line: #5e2a2e;
     --warn: #f6c052; --warn-dim: #39301a; --warn-line: #5a4a26;
     --radius: 14px; --radius-sm: 9px;
@@ -168,6 +170,16 @@
   .events time { color: var(--faint); font-family: var(--mono); font-size: 12px; flex: none; width: 128px; }
 
   .settings-grid { display: grid; gap: 18px; max-width: 660px; }
+  .theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 10px 0; }
+  .theme-swatch { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px;
+    background: var(--bg2); color: var(--text); cursor: pointer; font-size: 12.5px; text-align: left; }
+  .theme-swatch:hover { border-color: var(--accent-line); }
+  .theme-swatch .dots { display: flex; gap: 3px; flex: none; }
+  .theme-swatch .dots i { width: 12px; height: 12px; border-radius: 4px; display: block; }
+  .theme-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+  .theme-col { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--muted); }
+  .theme-col input[type=color] { width: 56px; height: 34px; padding: 2px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg2); cursor: pointer; }
+  .theme-col select { background: var(--bg2); border: 1px solid var(--line2); color: var(--text); border-radius: 8px; padding: 8px 9px; font-size: 13px; }
   .inline { display: flex; gap: 8px; }
   .note { border: 1px solid var(--line); background: var(--panel2); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; color: var(--muted); }
   .note.warn { border-color: var(--warn-line); background: var(--warn-dim); color: var(--warn); }
@@ -368,7 +380,7 @@
 <section id="login">
   <form class="login-card" id="login-form">
     <div class="login-logo"><div class="brand-mark"></div></div>
-    <h1>AntiXray Panel</h1>
+    <h1 id="login-title">Niko Gaming Panel</h1>
     <p>Lizenzen, Server &amp; Admin-Steuerung an einem Ort. Melde dich mit deinem Admin-Passwort an.</p>
     <label class="field"><span>Passwort</span>
       <input type="password" id="pw" autocomplete="current-password" placeholder="••••••••" required autofocus>
@@ -382,7 +394,7 @@
 <section id="app" class="hidden">
   <header>
     <div class="bar">
-      <div class="brand"><div class="brand-mark"></div>AntiXray <small>Panel</small></div>
+      <div class="brand"><div class="brand-mark"></div><span id="brand-name">Niko Gaming Panel</span></div>
       <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
       <div class="spacer"></div>
       <button class="btn small" id="logout">Abmelden</button>
@@ -479,6 +491,30 @@
           </div>
           <div class="hint">Sperren wirken sofort über die Live-Verbindung. Dieses Intervall ist nur die Rückfallebene, falls sie abreißt, und bestimmt, wie oft Spielerzahlen aktualisiert werden.</div>
         </label>
+        <div class="field">
+          <span>Design</span>
+          <div class="hint">Name und Farben des Panels. Änderungen sind sofort sichtbar; „Design speichern" macht sie dauerhaft – auch für jeden, der das Panel öffnet.</div>
+          <div class="inline" style="max-width:360px;margin-top:8px">
+            <input type="text" id="brand-input" maxlength="40" placeholder="Panel-Name, z.B. Niko Gaming Panel">
+          </div>
+          <div class="theme-presets" id="theme-presets"></div>
+          <div class="theme-row">
+            <label class="theme-col"><span>Akzent</span><input type="color" id="th-accent" value="#52dd96"></label>
+            <label class="theme-col"><span>Akzent 2</span><input type="color" id="th-accent2" value="#35c6d6"></label>
+            <label class="theme-col"><span>Hintergrund</span>
+              <select id="th-bg">
+                <option value="nacht">Nachtblau</option>
+                <option value="anthrazit">Anthrazit</option>
+                <option value="schwarz">Tiefschwarz</option>
+                <option value="violett">Violett</option>
+              </select>
+            </label>
+          </div>
+          <div class="inline" style="margin-top:12px">
+            <button class="btn primary" id="save-theme" type="button">Design speichern</button>
+            <button class="btn" id="reset-theme" type="button">Zurücksetzen</button>
+          </div>
+        </div>
         <div id="backup-note" class="note"></div>
       </div>
     </section>
@@ -662,12 +698,81 @@
     }
   }
 
+  // ---------------------------------------------------------------- Design / Theme
+  const DEFAULT_THEME = { accent: "#52dd96", accent2: "#35c6d6", bg: "nacht" };
+  const BG = {
+    nacht:     { bg:"#0b0d11", bg2:"#0f1319", panel:"#14181f", panel2:"#1a1f28", panel3:"#20262f", line:"#272e39", line2:"#333c49" },
+    anthrazit: { bg:"#0e0f12", bg2:"#131519", panel:"#191c21", panel2:"#20242b", panel3:"#272c34", line:"#2d333c", line2:"#3a414c" },
+    schwarz:   { bg:"#060708", bg2:"#0b0d0f", panel:"#101316", panel2:"#161a1e", panel3:"#1d2227", line:"#232a31", line2:"#2f373f" },
+    violett:   { bg:"#0c0a14", bg2:"#110e1b", panel:"#171324", panel2:"#1e1930", panel3:"#261f3c", line:"#2f2747", line2:"#3d3357" }
+  };
+  const PRESETS = [
+    { name: "Smaragd",   accent:"#52dd96", accent2:"#35c6d6", bg:"nacht" },
+    { name: "Ozean",     accent:"#3b82f6", accent2:"#22d3ee", bg:"nacht" },
+    { name: "Violett",   accent:"#a78bfa", accent2:"#f472b6", bg:"violett" },
+    { name: "Bernstein", accent:"#f6b73c", accent2:"#fb923c", bg:"anthrazit" },
+    { name: "Rubin",     accent:"#ff6b6b", accent2:"#f6c052", bg:"schwarz" },
+    { name: "Mono",      accent:"#c7d0db", accent2:"#9aa4b2", bg:"anthrazit" }
+  ];
+  function hex(v, def) { return (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : def; }
+  function parseTheme(raw) {
+    if (!raw) return { ...DEFAULT_THEME };
+    try { const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+      return { accent: hex(o.accent, DEFAULT_THEME.accent), accent2: hex(o.accent2, DEFAULT_THEME.accent2), bg: BG[o.bg] ? o.bg : "nacht" };
+    } catch (_) { return { ...DEFAULT_THEME }; }
+  }
+  let theme = parseTheme(localStorage.getItem("ngp_theme"));
+  function applyTheme(t) {
+    const r = document.documentElement.style, bg = BG[t.bg] || BG.nacht;
+    r.setProperty("--bg", bg.bg); r.setProperty("--bg2", bg.bg2);
+    r.setProperty("--panel", bg.panel); r.setProperty("--panel2", bg.panel2); r.setProperty("--panel3", bg.panel3);
+    r.setProperty("--line", bg.line); r.setProperty("--line2", bg.line2);
+    r.setProperty("--accent", t.accent); r.setProperty("--accent2", t.accent2);
+  }
+  function applyBrand(name) {
+    const n = (name && name.trim()) || "Niko Gaming Panel";
+    document.title = n;
+    const a = $("#login-title"); if (a) a.textContent = n;
+    const b = $("#brand-name"); if (b) b.textContent = n;
+  }
+  function cacheTheme() { try { localStorage.setItem("ngp_theme", JSON.stringify(theme)); } catch (_) {} }
+  function fillThemeControls() {
+    $("#th-accent").value = theme.accent; $("#th-accent2").value = theme.accent2; $("#th-bg").value = theme.bg;
+  }
+  function renderPresets() {
+    const wrap = $("#theme-presets"); if (!wrap) return;
+    wrap.replaceChildren(...PRESETS.map(p => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "theme-swatch";
+      const dots = document.createElement("span"); dots.className = "dots";
+      for (const c of [p.accent, p.accent2, BG[p.bg].panel]) { const i = document.createElement("i"); i.style.background = c; dots.append(i); }
+      b.append(dots, document.createTextNode(p.name));
+      b.addEventListener("click", () => { theme = { accent: p.accent, accent2: p.accent2, bg: p.bg }; applyTheme(theme); fillThemeControls(); });
+      return b;
+    }));
+  }
+  applyTheme(theme); renderPresets(); fillThemeControls();
+  $("#th-accent").addEventListener("input", (e) => { theme.accent = e.target.value; applyTheme(theme); });
+  $("#th-accent2").addEventListener("input", (e) => { theme.accent2 = e.target.value; applyTheme(theme); });
+  $("#th-bg").addEventListener("change", (e) => { theme.bg = BG[e.target.value] ? e.target.value : "nacht"; applyTheme(theme); });
+  $("#reset-theme").addEventListener("click", () => { theme = { ...DEFAULT_THEME }; applyTheme(theme); fillThemeControls(); });
+  $("#save-theme").addEventListener("click", () => {
+    const name = $("#brand-input").value.trim();
+    applyBrand(name); cacheTheme();
+    act(() => api("/api/admin/settings", { theme: JSON.stringify(theme), brandName: name }), "Design gespeichert");
+  });
+
   let settingsFilled = false;
   function renderSettings(s) {
     $("#detected-url").textContent = s.settings.detectedUrl;
     if (!settingsFilled) {
       $("#public-url").value = s.settings.publicUrl;
       $("#heartbeat").value = s.settings.heartbeatSeconds;
+      applyBrand(s.settings.brandName);
+      $("#brand-input").value = (s.settings.brandName && s.settings.brandName.trim()) || "Niko Gaming Panel";
+      theme = parseTheme(s.settings.theme);
+      applyTheme(theme); fillThemeControls();
+      cacheTheme();
       settingsFilled = true;
     }
     const n = $("#backup-note");
