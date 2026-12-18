@@ -587,6 +587,13 @@ public final class LicenseServer {
         return b.isEmpty() ? "Niko Web Panel" : b;
     }
 
+    private static String cleanCatUrl(String u) {
+        u = u == null ? "" : u.trim();
+        if (u.isEmpty()) return "";
+        if (!u.matches("(?i)https?://.*")) throw new IllegalArgumentException("Die URL muss mit http:// oder https:// beginnen");
+        return u.length() > 300 ? u.substring(0, 300) : u;
+    }
+
     private void handleCategories(HttpExchange ex, String[] parts, String method) throws IOException {
         requirePost(method);
         if (parts.length == 1) {
@@ -598,6 +605,7 @@ public final class LicenseServer {
                 Store.Category c = new Store.Category();
                 c.id = "c" + Store.randomToken(6);
                 c.name = name;
+                c.url = cleanCatUrl(Json.str(req, "url", ""));
                 store.categories.add(c);
                 store.event("category", "Kategorie erstellt: " + name);
                 store.markDirty(true);
@@ -615,10 +623,12 @@ public final class LicenseServer {
             if (c == null) throw new IllegalArgumentException("Kategorie nicht gefunden");
             switch (action) {
                 case "update" -> {
-                    String name = cut(Json.str(req, "name", "").trim(), 40);
-                    if (name.isEmpty()) throw new IllegalArgumentException("Name fehlt");
-                    c.name = name;
-                    store.event("category", "Kategorie umbenannt: " + name);
+                    if (req.containsKey("name")) {
+                        String name = cut(Json.str(req, "name", "").trim(), 40);
+                        if (!name.isEmpty()) c.name = name;
+                    }
+                    if (req.containsKey("url")) c.url = cleanCatUrl(Json.str(req, "url", ""));
+                    store.event("category", "Kategorie bearbeitet: " + c.name);
                 }
                 case "delete" -> {
                     store.categories.remove(c);

@@ -252,8 +252,12 @@
   .work-tools { display: flex; gap: 8px; }
   .empty-cat h3 { margin: 0; font-size: 17px; }
   .cat-manage-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); margin-bottom: 7px; }
-  .cat-manage-row .nm { font-weight: 600; }
+  .cat-manage-row .nm { font-weight: 600; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cat-manage-row .cat-url { font-weight: 400; font-size: 11px; color: var(--faint); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
   .cat-manage-row .sp { flex: 1; }
+  .embed-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .embed-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .embed-frame { width: 100%; height: calc(100vh - 180px); min-height: 440px; border: 1px solid var(--line2); border-radius: 12px; background: var(--bg2); }
   .twofa-status.ok { color: var(--accent); font-size: 13.5px; font-weight: 600; }
   .twofa-steps { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.75; }
   .twofa-secret { font-family: var(--mono); background: #070a0d; border: 1px solid var(--line2); border-radius: 6px; padding: 2px 8px; color: var(--text); letter-spacing: .08em; }
@@ -575,10 +579,7 @@
     </div><!-- /view-antixray -->
 
     <div id="view-cat" class="hidden">
-      <div class="card card-body empty-cat">
-        <h3 id="cat-empty-title">Kategorie</h3>
-        <p class="muted" style="margin:8px 0 0">Diese Kategorie ist noch leer. Sag, welches Modul hier rein soll (z.&nbsp;B. Spielerverwaltung, Shop, Statistiken) – dann wird daraus eine echte Seite.</p>
-      </div>
+      <div id="cat-content"></div>
     </div>
 
     <!-- Einstellungen (eigene Seite) -->
@@ -1706,10 +1707,24 @@
       const c = ((state && state.categories) || []).find(x => x.id === id);
       const name = c ? c.name : "Kategorie";
       pt.textContent = name;
-      const t = $("#cat-empty-title"); if (t) t.textContent = name;
       tools.append(
+        el("button", { class: "btn small", onclick: () => setCatUrl(id) }, c && c.url ? "Link ändern" : "Projekt einbetten"),
         el("button", { class: "btn small", onclick: () => renameCat(id) }, "Umbenennen"),
         el("button", { class: "btn small danger", onclick: () => deleteCat(id) }, "Löschen"));
+      const box = $("#cat-content");
+      if (c && c.url) {
+        box.replaceChildren(
+          el("div", { class: "embed-bar" },
+            el("span", { class: "embed-url" }, c.url),
+            el("a", { class: "btn small", href: c.url, target: "_blank", rel: "noopener" }, "In neuem Tab öffnen")),
+          el("iframe", { class: "embed-frame", src: c.url, loading: "lazy", referrerpolicy: "no-referrer" }),
+          el("div", { class: "hint", style: "margin-top:8px" }, "Lädt hier nichts? Dann erlaubt dein Dienst keine Einbettung – nutze „In neuem Tab öffnen\"."));
+      } else {
+        box.replaceChildren(el("div", { class: "card card-body empty-cat" },
+          el("h3", {}, name),
+          el("p", { class: "muted", style: "margin:8px 0 14px" }, "Binde hier dein Projekt ein: gib die Adresse (URL) deines Dienstes an – dann erscheint er direkt im Panel."),
+          el("button", { class: "btn primary small", onclick: () => setCatUrl(id) }, "Projekt einbetten (URL)")));
+      }
     }
     lastRailSig = ""; renderRail();
   }
@@ -1737,6 +1752,14 @@
       if (curView === "cat:" + id) selectView("cat:" + id); toast("Umbenannt.");
     } catch (e) { toast(e.message); }
   }
+  async function setCatUrl(id) {
+    const c = ((state && state.categories) || []).find(x => x.id === id); if (!c) return;
+    const url = window.prompt("Adresse (URL) der Seite, die hier eingebettet werden soll –\nz. B. die URL deines Mail-Dienstes. Leer lassen entfernt die Einbettung.", c.url || "https://");
+    if (url === null) return;
+    try { await api("/api/admin/categories/" + enc(id) + "/update", { url: url.trim() }); await refresh();
+      if (curView === "cat:" + id) selectView("cat:" + id); toast(url.trim() ? "Projekt eingebettet." : "Einbettung entfernt.");
+    } catch (e) { toast(e.message); }
+  }
   async function deleteCat(id) {
     const c = ((state && state.categories) || []).find(x => x.id === id); if (!c) return;
     if (!confirm("Kategorie \"" + c.name + "\" löschen?")) return;
@@ -1760,8 +1783,9 @@
     const cats = (state && state.categories) || [];
     if (!cats.length) { box.replaceChildren(el("div", { class: "muted" }, "Noch keine eigenen Kategorien.")); return; }
     box.replaceChildren(...cats.map(c => el("div", { class: "cat-manage-row" },
-      el("span", { class: "nm" }, c.name),
+      el("span", { class: "nm" }, c.name, c.url ? el("span", { class: "cat-url" }, c.url) : null),
       el("span", { class: "sp" }),
+      el("button", { class: "btn small", onclick: () => setCatUrl(c.id) }, c.url ? "Link ändern" : "Link"),
       el("button", { class: "btn small", onclick: () => renameCat(c.id) }, "Umbenennen"),
       el("button", { class: "btn small danger", onclick: () => deleteCat(c.id) }, "Löschen"))));
   }

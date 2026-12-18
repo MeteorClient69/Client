@@ -33,10 +33,12 @@ final class Store {
     static final class Category {
         String id = "";
         String name = "";
+        String url = "";
         Map<String, Object> toJson() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", id);
             m.put("name", name);
+            m.put("url", url);
             return m;
         }
     }
@@ -237,6 +239,7 @@ final class Store {
                     Category c = new Category();
                     c.id = Json.str(mm, "id", "").trim();
                     c.name = Json.str(mm, "name", "").trim();
+                    c.url = Json.str(mm, "url", "").trim();
                     if (!c.id.isEmpty() && !c.name.isEmpty()) categories.add(c);
                 }
             }
