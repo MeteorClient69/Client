@@ -31,6 +31,10 @@
   button { cursor: pointer; }
   ::selection { background: var(--accent); color: #05140c; }
   .hidden { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb { background: #2a3139; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover { background: #3a434e; background-clip: padding-box; }
@@ -587,7 +591,7 @@
         <div class="work-head-r">
           <label class="search" id="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="text" id="search" placeholder="Server oder Key suchen…" autocomplete="off">
+            <input type="text" id="search" placeholder="Server oder Key suchen…" aria-label="Server oder Key suchen" autocomplete="off">
           </label>
           <div class="work-tools" id="cat-tools"></div>
         </div>
@@ -738,7 +742,7 @@
 </section>
 
 <div id="modal-backdrop" class="hidden"><div id="modal"></div></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 (() => {
@@ -772,6 +776,13 @@
     }
     for (const c of children.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
     return e;
+  }
+  function cssColor(v) {
+    if (typeof v === "string" && v.startsWith("var(")) {
+      const n = v.slice(4, -1).trim();
+      return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#52dd96";
+    }
+    return v;
   }
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -1171,8 +1182,8 @@
 
     // Live-Aktivität (was Spieler gerade tun)
     let feedEl;
-    const KIND = { break: ["#ff6b6b", "abbauen"], place: ["#52dd96", "setzen"], chat: ["#35c6d6", "Chat"],
-      command: ["#f6c052", "Befehl"], join: ["#52dd96", "join"], quit: ["#9aa4b2", "quit"], death: ["#ff6b6b", "Tod"] };
+    const KIND = { break: ["var(--danger)", "abbauen"], place: ["var(--accent)", "setzen"], chat: ["var(--accent2)", "Chat"],
+      command: ["var(--warn)", "Befehl"], join: ["var(--accent)", "join"], quit: ["var(--muted)", "quit"], death: ["var(--danger)", "Tod"] };
     function paintFeed() {
       if (!feedEl) return;
       const evs = (live().liveEvents || []).slice(-80).reverse();
@@ -1374,8 +1385,8 @@
   }
 
   // ---------------------------------------------------------------- Live-Karte
-  const GM = { SURVIVAL: ["Überleben", "#52dd96"], CREATIVE: ["Kreativ", "#35c6d6"],
-    ADVENTURE: ["Abenteuer", "#f6c052"], SPECTATOR: ["Zuschauer", "#9aa4b2"] };
+  const GM = { SURVIVAL: ["Überleben", "var(--accent)"], CREATIVE: ["Kreativ", "var(--accent2)"],
+    ADVENTURE: ["Abenteuer", "var(--warn)"], SPECTATOR: ["Zuschauer", "var(--muted)"] };
   function niceStep(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m < 2 ? 2 : m < 5 ? 5 : 10) * p; }
 
   function openMap(x0) {
@@ -1454,8 +1465,8 @@
       for (let g = Math.ceil((cz - span / 2) / step) * step; g <= cz + span / 2; g += step) { const pz = sz(g); ctx.beginPath(); ctx.moveTo(ox, pz); ctx.lineTo(ox + size, pz); ctx.stroke(); ctx.fillText(String(g), ox + 2, pz - 3); }
       ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.strokeRect(ox, oy, size, size);
       for (const p of ps) {
-        const px = sx(p.x), pz = sz(p.z), col = (GM[p.gm] || ["", "#52dd96"])[1];
-        if (p.op) { ctx.beginPath(); ctx.arc(px, pz, 9, 0, 7); ctx.strokeStyle = "#f6c052"; ctx.lineWidth = 2; ctx.stroke(); }
+        const px = sx(p.x), pz = sz(p.z), col = cssColor((GM[p.gm] || ["", "var(--accent)"])[1]);
+        if (p.op) { ctx.beginPath(); ctx.arc(px, pz, 9, 0, 7); ctx.strokeStyle = cssColor("var(--warn)"); ctx.lineWidth = 2; ctx.stroke(); }
         ctx.beginPath(); ctx.arc(px, pz, 6, 0, 7); ctx.fillStyle = col; ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 1; ctx.stroke();
         if (selected === p.name) { ctx.beginPath(); ctx.arc(px, pz, 12, 0, 7); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke(); }
@@ -1869,6 +1880,7 @@
   }
   const SVGNS = "http://www.w3.org/2000/svg";
   function sparkSvg(data, color) {
+    color = cssColor(color);
     const w = 120, h = 30, n = data.length;
     const svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("class", "spark"); svg.setAttribute("preserveAspectRatio", "none");
@@ -2078,7 +2090,7 @@
     const url = el("input", { type: "url", placeholder: "https://…" });
     const add = async () => { const u = url.value.trim(); if (!u) return; try { await api("/api/admin/monitors", { name: name.value.trim(), url: u }); await refresh(); lastMonSig = ""; renderMonitor(); } catch (e) { toast(e.message); } };
     const rows = mons.map(m => {
-      const st = m.status === "up" ? ["#52dd96", "Online"] : m.status === "down" ? ["#ff6b6b", "Offline"] : ["#9aa4b2", "–"];
+      const st = m.status === "up" ? ["var(--accent)", "Online"] : m.status === "down" ? ["var(--danger)", "Offline"] : ["var(--muted)", "–"];
       return el("div", { class: "mon-row" },
         el("span", { class: "mon-dot", style: "background:" + st[0] }),
         el("div", { class: "mon-main" }, el("div", { class: "mon-name" }, m.name), el("a", { class: "mon-url", href: m.url, target: "_blank", rel: "noopener" }, m.url)),
