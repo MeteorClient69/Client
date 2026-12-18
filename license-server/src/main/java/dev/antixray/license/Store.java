@@ -30,6 +30,17 @@ final class Store {
 
     static final long ONLINE_MILLIS = 75_000;
 
+    static final class Category {
+        String id = "";
+        String name = "";
+        Map<String, Object> toJson() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            m.put("name", name);
+            return m;
+        }
+    }
+
     static final class LicenseKey {
         String key;
         String name = "";
@@ -154,6 +165,7 @@ final class Store {
     int heartbeatSeconds = 30;
     String brandName = "";
     String theme = "";
+    final List<Category> categories = new ArrayList<>();
     final Map<String, LicenseKey> keys = new LinkedHashMap<>();
     final Map<String, ServerInfo> servers = new LinkedHashMap<>();
     final Deque<Map<String, Object>> events = new ArrayDeque<>();
@@ -210,9 +222,21 @@ final class Store {
         heartbeatSeconds = (int) Math.max(10, Math.min(300, Json.num(root, "heartbeatSeconds", 30)));
         brandName = Json.str(root, "brandName", "");
         theme = Json.str(root, "theme", "");
+        categories.clear();
         keys.clear();
         servers.clear();
         events.clear();
+        if (root.get("categories") instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map) {
+                    Map<String, Object> mm = (Map<String, Object>) o;
+                    Category c = new Category();
+                    c.id = Json.str(mm, "id", "").trim();
+                    c.name = Json.str(mm, "name", "").trim();
+                    if (!c.id.isEmpty() && !c.name.isEmpty()) categories.add(c);
+                }
+            }
+        }
         if (root.get("keys") instanceof List<?> l) {
             for (Object o : l) {
                 if (o instanceof Map) {
@@ -241,6 +265,9 @@ final class Store {
         m.put("heartbeatSeconds", heartbeatSeconds);
         m.put("brandName", brandName);
         m.put("theme", theme);
+        List<Object> cats = new ArrayList<>();
+        for (Category c : categories) cats.add(c.toJson());
+        m.put("categories", cats);
         List<Object> k = new ArrayList<>();
         for (LicenseKey lk : keys.values()) k.add(lk.toJson());
         m.put("keys", k);

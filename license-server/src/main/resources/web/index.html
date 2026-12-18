@@ -233,6 +233,11 @@
   .events time { color: var(--faint); font-family: var(--mono); font-size: 12px; flex: none; width: 128px; }
 
   .settings-grid { display: grid; gap: 18px; max-width: 660px; }
+  .work-tools { display: flex; gap: 8px; }
+  .empty-cat h3 { margin: 0; font-size: 17px; }
+  .cat-manage-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); margin-bottom: 7px; }
+  .cat-manage-row .nm { font-weight: 600; }
+  .cat-manage-row .sp { flex: 1; }
   .theme-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 10px 0; }
   .theme-swatch { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px;
     background: var(--bg2); color: var(--text); cursor: pointer; font-size: 12.5px; text-align: left; }
@@ -457,19 +462,12 @@
 <section id="app" class="hidden shell">
   <aside class="rail">
     <div class="rail-mark"><div class="brand-mark"></div></div>
-    <nav class="rail-nav" id="tabnav">
-      <button data-tab="servers" class="railbtn active" data-tip="Server" title="Server" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
-        <span class="count" id="c-servers">0</span></button>
-      <button data-tab="keys" class="railbtn" data-tip="Keys" title="Keys" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 21 2m-4 3 2 2m-5 1 2 2"/></svg>
-        <span class="count" id="c-keys">0</span></button>
-      <button data-tab="events" class="railbtn" data-tip="Verlauf" title="Verlauf" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l3 2"/></svg></button>
-      <button data-tab="settings" class="railbtn" data-tip="Einstellungen" title="Einstellungen" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V15z"/></svg></button>
-    </nav>
+    <nav class="rail-nav" id="cat-rail"></nav>
+    <button class="railbtn ghost" id="cat-add" data-tip="Kategorie hinzufügen" title="Kategorie hinzufügen" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="rail-foot">
+      <button class="railbtn" id="nav-settings" data-tip="Einstellungen" title="Einstellungen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V15z"/></svg></button>
       <button class="railbtn" id="logout" data-tip="Abmelden" title="Abmelden" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
     </div>
@@ -480,9 +478,17 @@
       <div class="work-head">
         <div>
           <div class="work-kicker" id="brand-name">Nikos Panel</div>
-          <h1 class="work-title" id="page-title">Server</h1>
+          <h1 class="work-title" id="page-title">AntiXray</h1>
         </div>
+        <div class="work-tools" id="cat-tools"></div>
       </div>
+
+    <div id="view-antixray">
+    <nav class="tabs" id="subtabs">
+      <button data-tab="servers" class="active" type="button">Server<span class="count" id="c-servers">0</span></button>
+      <button data-tab="keys" type="button">Keys<span class="count" id="c-keys">0</span></button>
+      <button data-tab="events" type="button">Verlauf</button>
+    </nav>
 
     <!-- Server -->
     <section data-panel="servers" class="card">
@@ -530,9 +536,18 @@
     <section data-panel="events" class="card hidden">
       <ul class="events" id="events"></ul>
     </section>
+    </div><!-- /view-antixray -->
 
-    <!-- Einstellungen -->
-    <section data-panel="settings" class="card card-body hidden">
+    <div id="view-cat" class="hidden">
+      <div class="card card-body empty-cat">
+        <h3 id="cat-empty-title">Kategorie</h3>
+        <p class="muted" style="margin:8px 0 0">Diese Kategorie ist noch leer. Sag, welches Modul hier rein soll (z.&nbsp;B. Spielerverwaltung, Shop, Statistiken) – dann wird daraus eine echte Seite.</p>
+      </div>
+    </div>
+
+    <!-- Einstellungen (eigene Seite) -->
+    <div id="view-settings" class="hidden">
+    <section class="card card-body">
       <div class="settings-grid">
         <label class="field">
           <span>Öffentliche Adresse dieses Lizenz-Servers</span>
@@ -574,12 +589,22 @@
             <button class="btn" id="reset-theme" type="button">Zurücksetzen</button>
           </div>
         </div>
+        <div class="field">
+          <span>Kategorien verwalten</span>
+          <div class="hint">Lege eigene Kategorien an, benenne sie um oder lösche sie. „AntiXray" ist fest eingebaut.</div>
+          <div id="cat-manage" style="margin-top:10px"></div>
+          <form class="inline" id="cat-create" style="max-width:380px;margin-top:10px">
+            <input type="text" id="cat-name" maxlength="40" placeholder="Name der neuen Kategorie">
+            <button class="btn primary" type="submit">Anlegen</button>
+          </form>
+        </div>
         <div id="backup-note" class="note"></div>
       </div>
     </section>
+    </div><!-- /view-settings -->
     </div>
 
-    <aside class="work-aside">
+    <aside class="work-aside" id="aside">
       <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
       <div class="kill" id="kill">
         <div class="grow">
@@ -688,6 +713,8 @@
     renderKeys(s);
     renderEvents(s);
     renderSettings(s);
+    renderRail();
+    renderCatManage();
     if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
   }
 
@@ -1573,14 +1600,102 @@
   });
   $("#logout").addEventListener("click", () => logout(true));
 
-  const TAB_TITLES = { servers: "Server", keys: "Keys", events: "Verlauf", settings: "Einstellungen" };
-  document.querySelectorAll(".railbtn[data-tab]").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll(".railbtn[data-tab]").forEach(x => x.classList.toggle("active", x === b));
-    document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== b.dataset.tab));
-    const pt = $("#page-title"); if (pt) pt.textContent = TAB_TITLES[b.dataset.tab] || "";
-  }));
-  const catAdd = $("#cat-add");
-  if (catAdd) catAdd.addEventListener("click", () => toast("Platz für weitere Kategorien ist da – sag einfach, welches Modul rein soll (z.B. Spielerverwaltung, Shop, Statistiken)."));
+  // ---------------------------------------------------------------- Ansichten + Kategorien
+  let curView = "antixray";          // "antixray" | "cat:<id>" | "settings"
+  let lastRailSig = "";
+  const svgDiamond = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
+  const svgTag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5V4a1 1 0 0 1 1-1h3.5L21 16.5 16.5 21z"/><path d="M7.5 7.5h.01"/></svg>';
+  const catList = () => [{ id: "antixray", name: "AntiXray", builtin: true }].concat((state && state.categories) || []);
+
+  function renderRail() {
+    const rail = $("#cat-rail"); if (!rail) return;
+    const sig = catList().map(c => c.id + ":" + c.name).join("|") + "#" + curView;
+    if (sig === lastRailSig) return; lastRailSig = sig;
+    rail.replaceChildren(...catList().map(c => {
+      const active = curView === (c.builtin ? "antixray" : "cat:" + c.id);
+      const b = el("button", { type: "button", class: "railbtn" + (active ? " active" : ""),
+        "data-tip": c.name, title: c.name, onclick: () => selectView(c.builtin ? "antixray" : "cat:" + c.id) });
+      b.innerHTML = c.builtin ? svgDiamond : svgTag;
+      return b;
+    }));
+  }
+
+  function selectView(view) {
+    curView = view;
+    const isAx = view === "antixray", isSettings = view === "settings", isCat = view.startsWith("cat:");
+    $("#view-antixray").classList.toggle("hidden", !isAx);
+    $("#view-settings").classList.toggle("hidden", !isSettings);
+    $("#view-cat").classList.toggle("hidden", !isCat);
+    $("#aside").classList.toggle("hidden", !isAx);
+    $("#nav-settings").classList.toggle("active", isSettings);
+    const tools = $("#cat-tools"); tools.replaceChildren();
+    const pt = $("#page-title");
+    if (isAx) pt.textContent = "AntiXray";
+    else if (isSettings) pt.textContent = "Einstellungen";
+    else {
+      const id = view.slice(4);
+      const c = ((state && state.categories) || []).find(x => x.id === id);
+      const name = c ? c.name : "Kategorie";
+      pt.textContent = name;
+      const t = $("#cat-empty-title"); if (t) t.textContent = name;
+      tools.append(
+        el("button", { class: "btn small", onclick: () => renameCat(id) }, "Umbenennen"),
+        el("button", { class: "btn small danger", onclick: () => deleteCat(id) }, "Löschen"));
+    }
+    lastRailSig = ""; renderRail();
+  }
+
+  function selectTab(tab) {
+    document.querySelectorAll("#subtabs [data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab === tab));
+    document.querySelectorAll("#view-antixray [data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== tab));
+  }
+  document.querySelectorAll("#subtabs [data-tab]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+  $("#nav-settings").addEventListener("click", () => selectView("settings"));
+
+  async function createCategory(name) {
+    try { await api("/api/admin/categories", { name }); await refresh();
+      const cats = (state && state.categories) || [];
+      const made = cats.find(c => c.name === name) || cats[cats.length - 1];
+      if (made) selectView("cat:" + made.id);
+      toast("Kategorie angelegt.");
+    } catch (e) { toast(e.message); }
+  }
+  async function renameCat(id) {
+    const c = ((state && state.categories) || []).find(x => x.id === id); if (!c) return;
+    const name = (window.prompt("Neuer Name der Kategorie:", c.name) || "").trim();
+    if (!name || name === c.name) return;
+    try { await api("/api/admin/categories/" + enc(id) + "/update", { name }); await refresh();
+      if (curView === "cat:" + id) selectView("cat:" + id); toast("Umbenannt.");
+    } catch (e) { toast(e.message); }
+  }
+  async function deleteCat(id) {
+    const c = ((state && state.categories) || []).find(x => x.id === id); if (!c) return;
+    if (!confirm("Kategorie \"" + c.name + "\" löschen?")) return;
+    try { await api("/api/admin/categories/" + enc(id) + "/delete", {}); await refresh();
+      if (curView === "cat:" + id) selectView("antixray"); toast("Kategorie gelöscht.");
+    } catch (e) { toast(e.message); }
+  }
+  $("#cat-add").addEventListener("click", () => {
+    const name = (window.prompt("Name der neuen Kategorie:") || "").trim();
+    if (name) createCategory(name);
+  });
+  const catCreateForm = $("#cat-create");
+  if (catCreateForm) catCreateForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const inp = $("#cat-name"), name = inp.value.trim();
+    if (name) { inp.value = ""; createCategory(name); }
+  });
+
+  function renderCatManage() {
+    const box = $("#cat-manage"); if (!box) return;
+    const cats = (state && state.categories) || [];
+    if (!cats.length) { box.replaceChildren(el("div", { class: "muted" }, "Noch keine eigenen Kategorien.")); return; }
+    box.replaceChildren(...cats.map(c => el("div", { class: "cat-manage-row" },
+      el("span", { class: "nm" }, c.name),
+      el("span", { class: "sp" }),
+      el("button", { class: "btn small", onclick: () => renameCat(c.id) }, "Umbenennen"),
+      el("button", { class: "btn small danger", onclick: () => deleteCat(c.id) }, "Löschen"))));
+  }
   $("#only-online").addEventListener("change", () => state && renderServers(state));
 
   $("#global-switch").addEventListener("change", (ev) => {

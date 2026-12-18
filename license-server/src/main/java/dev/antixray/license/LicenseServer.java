@@ -445,6 +445,7 @@ public final class LicenseServer {
             }
             case "keys" -> handleKeys(ex, parts, method);
             case "servers" -> handleServers(ex, parts, method);
+            case "categories" -> handleCategories(ex, parts, method);
             case "download" -> handleDownload(ex);
             default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
         }
@@ -505,6 +506,50 @@ public final class LicenseServer {
                     if (!remove.isEmpty() && k.bypass.remove(remove)) {
                         store.event("key", "AntiXray für Spieler " + remove + " wieder an (Key " + label + ")");
                     }
+                }
+                default -> throw new IllegalArgumentException("Unbekannte Aktion");
+            }
+            store.markDirty(true);
+        }
+        json(ex, 200, state(ex));
+    }
+
+    private void handleCategories(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        if (parts.length == 1) {
+            Map<String, Object> req = Json.parseObject(body(ex, 2048));
+            String name = cut(Json.str(req, "name", "").trim(), 40);
+            if (name.isEmpty()) throw new IllegalArgumentException("Name fehlt");
+            synchronized (store) {
+                if (store.categories.size() >= 30) throw new IllegalArgumentException("Zu viele Kategorien");
+                Store.Category c = new Store.Category();
+                c.id = "c" + Store.randomToken(6);
+                c.name = name;
+                store.categories.add(c);
+                store.event("category", "Kategorie erstellt: " + name);
+                store.markDirty(true);
+            }
+            json(ex, 200, state(ex));
+            return;
+        }
+        String id = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        String action = parts.length > 2 ? parts[2] : "";
+        String raw = body(ex, 2048);
+        Map<String, Object> req = Json.parseObject(raw.isBlank() ? "{}" : raw);
+        synchronized (store) {
+            Store.Category c = null;
+            for (Store.Category x : store.categories) if (x.id.equals(id)) { c = x; break; }
+            if (c == null) throw new IllegalArgumentException("Kategorie nicht gefunden");
+            switch (action) {
+                case "update" -> {
+                    String name = cut(Json.str(req, "name", "").trim(), 40);
+                    if (name.isEmpty()) throw new IllegalArgumentException("Name fehlt");
+                    c.name = name;
+                    store.event("category", "Kategorie umbenannt: " + name);
+                }
+                case "delete" -> {
+                    store.categories.remove(c);
+                    store.event("category", "Kategorie gelöscht: " + c.name);
                 }
                 default -> throw new IllegalArgumentException("Unbekannte Aktion");
             }
@@ -622,6 +667,9 @@ public final class LicenseServer {
             settings.put("gistBackup", store.gistEnabled());
             settings.put("brandName", store.brandName);
             settings.put("theme", store.theme);
+            List<Object> cats = new ArrayList<>();
+            for (Store.Category c : store.categories) cats.add(c.toJson());
+            m.put("categories", cats);
             m.put("now", now);
             m.put("settings", settings);
             m.put("stats", Map.of("keys", store.keys.size(), "serversOnline", online, "players", players));
