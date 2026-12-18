@@ -92,6 +92,7 @@ final class RemoteAdmin {
         String cmd = command.startsWith("/") ? command.substring(1) : command;
         String first = cmd.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         if (first.equals("axinv")) { handleInv(id, cmd); return; }
+        if (first.equals("axmap")) { handleMap(id, cmd); return; }
         if (blocked.contains(first)) {
             report(id, "Befehl \"" + first + "\" ist in der config.yml gesperrt.");
             return;
@@ -142,10 +143,19 @@ final class RemoteAdmin {
 
     /** Inventar-Operationen laufen auf dem Haupt-Thread und liefern JSON zurück. */
     private void handleInv(String id, String cmd) {
+        onMainJson(id, () -> InventoryBridge.handle(cmd));
+    }
+
+    /** Karten-Tile (echte Welt als Draufsicht) auf dem Haupt-Thread rendern. */
+    private void handleMap(String id, String cmd) {
+        onMainJson(id, () -> MapRenderer.handle(cmd));
+    }
+
+    private void onMainJson(String id, java.util.function.Supplier<String> work) {
         CompletableFuture<String> done = new CompletableFuture<>();
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
-                try { done.complete(InventoryBridge.handle(cmd)); }
+                try { done.complete(work.get()); }
                 catch (Throwable t) { done.complete("{\"ok\":false,\"error\":\"intern\"}"); }
             });
             report(id, done.get(10, java.util.concurrent.TimeUnit.SECONDS));

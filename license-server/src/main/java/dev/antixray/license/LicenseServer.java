@@ -823,7 +823,8 @@ public final class LicenseServer {
 
         /** Plugin: Ausgabe eines Befehls zurückmelden. */
         void handleResult(HttpExchange ex) throws IOException {
-            Map<String, Object> req = Json.parseObject(body(ex, 64 * 1024));
+            // Groß genug auch für Karten-Kacheln (Base64-Bilddaten).
+            Map<String, Object> req = Json.parseObject(body(ex, 1_200_000));
             String id = Json.str(req, "id", "");
             String output = Json.str(req, "output", "");
             Pending p = byId.get(id);
