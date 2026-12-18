@@ -9,10 +9,17 @@ commands:
     description: AntiXray verwalten
     usage: /antixray <status|on|off|key|reload>
     permission: antixray.admin
+  erze:
+    description: Erz-Suche öffnen (nur für Freigeschaltete)
+    usage: /erze
+    aliases: [oresearch, erzsuche, finder]
 permissions:
   antixray.admin:
     description: Darf /antixray benutzen
     default: op
   antixray.bypass:
     description: Sieht alle Erze (keine Maskierung)
+    default: false
+  antixray.finder:
+    description: Darf die Erz-Suche /erze benutzen
     default: false

@@ -22,6 +22,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
     private BukkitTask trackerTask;
     private LicenseManager license;
     private RemoteAdmin remoteAdmin;
+    private OreFinder oreFinder;
     private boolean active;
 
     @Override
@@ -31,6 +32,11 @@ public final class AntiXrayPlugin extends JavaPlugin {
         masks = new MaskManager(this);
 
         getServer().getPluginManager().registerEvents(new BlockListener(masks), this);
+
+        oreFinder = new OreFinder(this);
+        getServer().getPluginManager().registerEvents(oreFinder, this);
+        PluginCommand find = getCommand("erze");
+        if (find != null) find.setExecutor(oreFinder);
 
         license = new LicenseManager(this);
         updateActive();
@@ -51,6 +57,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (remoteAdmin != null) remoteAdmin.stop();
+        if (oreFinder != null) oreFinder.stopAll();
         if (license != null) license.stop();
         if (masks != null) deactivate();
     }
@@ -101,6 +108,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
             boolean nowBypassed = bypassPlayers.contains(n);
             if (nowBypassed && !old.contains(n)) {
                 masks.revealAll(p);                       // Erze wieder zeigen
+                if (oreFinder != null) oreFinder.notifyGranted(p);
             } else if (!nowBypassed && old.contains(n)) {
                 remaskLoadedChunksFor(p);                 // wieder verstecken
             }

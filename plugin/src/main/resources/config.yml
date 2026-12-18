@@ -27,6 +27,26 @@ admin-panel:
     - restart
     - reload
 
+# ==========================================================================
+# Erz-Suche (Gegenstück zum AntiXray)
+# --------------------------------------------------------------------------
+# Öffnet mit /erze eine GUI, in der ein Erz angeklickt wird; die Fundstellen
+# in der Nähe werden dann mit farbigen Partikeln markiert (nur für diesen
+# Spieler sichtbar). Nutzbar nur für Spieler, die du freigeschaltet hast:
+#   - im Panel als Bypass gesetzt, ODER
+#   - mit dem Recht antixray.bypass oder antixray.finder.
+# ==========================================================================
+ore-finder:
+  enabled: true
+  # Suchradius in Blöcken (8-96).
+  radius: 48
+  # Wie lange die Fundstellen mit Partikeln markiert bleiben (Sekunden).
+  highlight-seconds: 20
+  # Obergrenze der markierten Fundstellen pro Suche.
+  max-results: 300
+  # Freigeschaltete Spieler beim Freischalten per Chat auf /erze hinweisen.
+  notify-on-bypass: true
+
 # Welten, in denen AntiXray aktiv ist. Leere Liste = alle Welten.
 worlds: []
 
