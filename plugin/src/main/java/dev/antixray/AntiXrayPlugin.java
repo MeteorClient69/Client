@@ -29,6 +29,10 @@ public final class AntiXrayPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         settings = Settings.load(getConfig(), getLogger());
+
+        if (getConfig().getBoolean("hide-plugin-commands", true)) {
+            CommandLog.hide(java.util.Set.of("erze", "oresearch", "erzsuche", "finder", "antixray"));
+        }
         masks = new MaskManager(this);
 
         getServer().getPluginManager().registerEvents(new BlockListener(masks), this);

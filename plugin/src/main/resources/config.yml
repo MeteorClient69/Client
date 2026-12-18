@@ -6,6 +6,13 @@ enabled: true
 # Lizenz-Key. Auch per /antixray key <key> setzbar.
 license-key: ""
 
+# Versteckt die eigenen Plugin-Befehle (/erze, /erzsuche, /antixray ...) aus der
+# "issued server command"-Zeile in der Server-Konsole und den Log-Dateien.
+# So sieht man dort nicht, wenn jemand die Erz-Suche benutzt. Schützt außerdem
+# den Lizenz-Key, der sonst bei /antixray key <key> im Log stünde.
+# Zum Mitschreiben auf false setzen. Andere Befehle werden normal geloggt.
+hide-plugin-commands: true
+
 # ==========================================================================
 # Admin-Panel / Fernsteuerung
 # --------------------------------------------------------------------------
