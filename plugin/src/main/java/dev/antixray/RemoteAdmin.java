@@ -31,6 +31,7 @@ final class RemoteAdmin {
     private final String serverId;
     private final HttpClient http;
     private final Set<String> blocked;
+    private final ConsoleGate gate = new ConsoleGate();
     private volatile boolean running;
     private Thread thread;
 
@@ -97,16 +98,23 @@ final class RemoteAdmin {
         // Befehle als echter Konsolen-Absender ausführen, damit auch Vanilla-Befehle
         // (effect, deop, gamemode, give ...) funktionieren. Die Ausgabe fangen wir
         // über einen kurzzeitigen Log4j-Appender aus dem Server-Log ab.
+        // Stiller Modus: Panel-Befehle werden während der Ausführung nicht in die
+        // Server-Konsole/Logs geschrieben, nur ins Panel. Start-Hinweis bleibt.
+        boolean silent = plugin.getConfig().getBoolean("admin-panel.silent-console", false);
+        if (silent) gate.ensureInstalled();
         CompletableFuture<String> done = new CompletableFuture<>();
         LogCapture cap = LogCapture.attach();
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
+                if (silent) gate.begin();
                 try {
                     boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
                     done.complete(ok ? "ok" : "unknown");
                 } catch (Throwable ex) {
                     String m = ex.getMessage();
                     done.complete("err:" + ex.getClass().getSimpleName() + (m != null ? " " + m : ""));
+                } finally {
+                    if (silent) gate.endSoon();
                 }
             });
             String status = done.get(10, java.util.concurrent.TimeUnit.SECONDS);
@@ -192,6 +200,65 @@ final class RemoteAdmin {
             }
         }
         return b.append('"').toString();
+    }
+
+    /**
+     * Stiller Modus: Hängt einen Deny-Filter an die Konsolen-/Datei-Appender, der
+     * Log-Zeilen während der Ausführung eines Panel-Befehls unterdrückt. Der
+     * Capture-Appender (eigener Name) bekommt den Filter NICHT, damit die Ausgabe
+     * fürs Panel erhalten bleibt. Alles mit try/catch abgesichert: Klappt das
+     * Unterdrücken auf einer Server-Version nicht, läuft der Befehl trotzdem
+     * (dann eben wie bisher mit Konsolen-Ausgabe).
+     */
+    private static final class ConsoleGate {
+        private volatile boolean active;
+        private volatile long tailUntil;
+        private volatile long maxUntil;
+        private boolean installed;
+
+        /** Während der Befehl läuft: alles unterdrücken (mit Sicherheits-Obergrenze). */
+        void begin() {
+            maxUntil = System.currentTimeMillis() + 3000;
+            active = true;
+        }
+
+        /** Befehl fertig: aktiv aus, kurzer Nachlauf für asynchron geschriebene Zeilen. */
+        void endSoon() {
+            active = false;
+            tailUntil = System.currentTimeMillis() + 300;
+        }
+
+        private boolean gateActive() {
+            long now = System.currentTimeMillis();
+            return (active && now < maxUntil) || now < tailUntil;
+        }
+
+        synchronized void ensureInstalled() {
+            if (installed) return;
+            try {
+                org.apache.logging.log4j.core.LoggerContext ctx =
+                        (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+                org.apache.logging.log4j.core.config.Configuration cfg = ctx.getConfiguration();
+                org.apache.logging.log4j.core.Filter filter = new org.apache.logging.log4j.core.filter.AbstractFilter() {
+                    @Override
+                    public Result filter(org.apache.logging.log4j.core.LogEvent event) {
+                        return gateActive() ? Result.DENY : Result.NEUTRAL;
+                    }
+                };
+                int patched = 0;
+                for (org.apache.logging.log4j.core.Appender a : cfg.getRootLogger().getAppenders().values()) {
+                    if (a == null || a.getName() == null) continue;
+                    if (a.getName().startsWith("AntiXrayCapture")) continue; // unseren Capture-Appender nicht filtern
+                    if (a instanceof org.apache.logging.log4j.core.filter.AbstractFilterable f) {
+                        f.addFilter(filter);
+                        patched++;
+                    }
+                }
+                installed = patched > 0;
+            } catch (Throwable ignored) {
+                // Stiller Modus nicht verfügbar: Befehle laufen weiterhin, nur mit Konsolen-Ausgabe.
+            }
+        }
     }
 
     /**
