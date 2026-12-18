@@ -63,6 +63,7 @@ public final class LicenseServer {
     private final Map<String, int[]> loginFails = new ConcurrentHashMap<>();
     private final Map<String, Long> loginLockedUntil = new ConcurrentHashMap<>();
     private final AdminBridge admin = new AdminBridge();
+    private final ChessService chess = new ChessService();
     private final ScheduledExecutorService monitorExec = Executors.newSingleThreadScheduledExecutor();
     private final HttpClient monitorHttp = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -483,6 +484,7 @@ public final class LicenseServer {
             case "monitors" -> handleMonitors(ex, parts, method);
             case "2fa" -> handle2fa(ex, parts, method);
             case "download" -> handleDownload(ex);
+            case "chess" -> handleChess(ex, parts, method);
             default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
         }
     }
@@ -937,6 +939,34 @@ public final class LicenseServer {
             if (fwd != null && !fwd.isBlank()) return cut(fwd.split(",")[0].trim(), 64);
         }
         return ex.getRemoteAddress().getAddress().getHostAddress();
+    }
+
+    // ================================================================== Schach
+
+    private void handleChess(HttpExchange ex, String[] parts, String method) throws IOException {
+        String sub = parts.length > 1 ? parts[1] : "";
+        try {
+            switch (sub) {
+                case "info" -> json(ex, 200, Map.of("recognition", chess.recognitionEnabled()));
+                case "analyze" -> {
+                    requirePost(method);
+                    Map<String, Object> req = Json.parseObject(body(ex, 4096));
+                    json(ex, 200, chess.analyze(Json.str(req, "fen", ""),
+                            Json.num(req, "millis", 2000), (int) Json.num(req, "lines", 3)));
+                }
+                case "recognize" -> {
+                    requirePost(method);
+                    Map<String, Object> req = Json.parseObject(body(ex, 8_000_000));
+                    json(ex, 200, chess.recognize(Json.str(req, "mediaType", "image/jpeg"), Json.str(req, "image", "")));
+                }
+                default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
+            }
+        } catch (IllegalStateException | IOException e) {
+            json(ex, 503, Map.of("error", e.getMessage() == null ? "Fehler" : e.getMessage()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            json(ex, 503, Map.of("error", "Abgebrochen"));
+        }
     }
 
     private static String cleanUrl(String u) {

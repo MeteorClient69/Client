@@ -150,6 +150,7 @@
   .stat-delta.flat { color: var(--faint); }
   .spark { width: 100%; height: 30px; display: block; }
   @media (max-width: 820px) {
+    #app.shell:has(> .rail) { flex-direction: row; }  /* Seitenleiste bleibt links, Inhalt daneben */
     .rail { width: 64px; align-items: stretch; }
     .rail-mark .nm, .rail-sec, .railbtn .rb-name, .railbtn .count, .health { display: none; }
     .railbtn { justify-content: center; padding: 10px; }
@@ -531,6 +532,53 @@
     .hide-sm { display: none; }
     main, .bar { padding-left: 14px; padding-right: 14px; }
   }
+  /* ---------- Schach ---------- */
+  .cz-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(260px, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .cz-grid { grid-template-columns: minmax(0, 1fr); } }
+  .cz-boardwrap { display: flex; gap: 8px; width: 100%; }
+  .cz-evalbar { width: 14px; flex: none; border-radius: 6px; overflow: hidden; background: #2a2f38; position: relative; border: 1px solid var(--line); }
+  .cz-evalbar .w { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #eef1f6; transition: height .4s ease; }
+  .cz-evalbar.flip { transform: rotate(180deg); }
+  .cz-boardbox { position: relative; flex: 1; aspect-ratio: 1; min-width: 0; }
+  .cz-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%;
+    border-radius: 8px; overflow: hidden; user-select: none; touch-action: manipulation; box-shadow: var(--shadow); }
+  .cz-sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .cz-sq.l { background: #dee3e6; } .cz-sq.d { background: #8ca2ad; }
+  .cz-sq.hl::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cz-sq img { width: 92%; height: 92%; pointer-events: none; position: relative; z-index: 1; }
+  .cz-co { position: absolute; font-size: 10px; font-weight: 700; z-index: 2; pointer-events: none; line-height: 1; }
+  .cz-co.f { left: 3px; bottom: 2px; } .cz-co.r { right: 3px; top: 2px; }
+  .cz-sq.l .cz-co { color: #8ca2ad; } .cz-sq.d .cz-co { color: #dee3e6; }
+  .cz-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .cz-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .cz-row > * { flex: 1; }
+  .cz-photo { display: flex; gap: 8px; }
+  .cz-photo label { flex: 1; text-align: center; cursor: pointer; }
+  .cz-photo input { display: none; }
+  .cz-pal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+  .cz-pal button { aspect-ratio: 1; padding: 3px; border-radius: var(--radius-sm); background: var(--panel2); border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .cz-pal button.sel { border-color: var(--accent); box-shadow: var(--glow); }
+  .cz-pal img { width: 100%; height: 100%; }
+  .cz-pal .x { grid-row: 1 / span 2; grid-column: 7; aspect-ratio: auto; color: var(--muted); font-size: 18px; }
+  .cz-best { font-size: 28px; font-weight: 800; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .cz-best small { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .cz-line { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .cz-line:first-child { border-top: 0; }
+  .cz-line b { min-width: 54px; font-family: var(--mono); }
+  .cz-line em { font-style: normal; font-size: 11.5px; font-weight: 700; min-width: 58px; color: var(--accent2); }
+  .cz-line.pick { background: var(--accent-dim); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+  .cz-levels button { padding: 7px 4px; white-space: nowrap; font-size: 13px; }
+  .cz-line span { color: var(--muted); word-break: break-word; }
+  .cz-msg { padding: 9px 12px; border-radius: var(--radius-sm); font-size: 13px; margin-top: 10px; border: 1px solid var(--line); background: var(--panel2); }
+  .cz-msg.ok { border-color: var(--accent-line); background: var(--accent-dim); }
+  .cz-msg.warn { border-color: var(--warn-line); background: var(--warn-dim); }
+  .cz-msg.err { border-color: var(--danger-line); background: var(--danger-dim); }
+  .cz-fen { width: 100%; font: 12px var(--mono); }
+  #cz-time { background: var(--bg2); border: 1px solid var(--line2); color: var(--text); border-radius: var(--radius-sm); padding: 7px 9px; font-size: 13px; }
+  #cz-time:focus { outline: none; border-color: var(--accent); }
+  .cz-spin { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: czspin .8s linear infinite; vertical-align: -2px; }
+  @keyframes czspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .cz-spin { animation-duration: 2s; } .cz-evalbar .w { transition: none; } }
 </style>
 </head>
 <body>
@@ -660,6 +708,7 @@
     <div id="view-links" class="hidden"></div>
     <div id="view-tools" class="hidden"></div>
     <div id="view-monitor" class="hidden"></div>
+    <div id="view-chess" class="hidden"></div>
 
     <!-- Einstellungen (eigene Seite) -->
     <div id="view-settings" class="hidden">
@@ -1779,12 +1828,14 @@
   const svgLink = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>';
   const svgTools = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2z"/></svg>';
   const svgPulse = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>';
+  const svgChess = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M7 18h10"/><path d="M9 18c0-3 1-5 1-8H8.5V8H10a2 2 0 1 1 4 0h1.5v2H14c0 3 1 5 1 8"/><path d="M12 2v2M11 3h2"/></svg>';
   const MODULES = [
     { id: "antixray", name: "AntiXray", icon: svgDiamond },
     { id: "notes", name: "Notizen", icon: svgNote },
     { id: "links", name: "Links", icon: svgLink },
     { id: "tools", name: "Werkzeuge", icon: svgTools },
-    { id: "monitor", name: "Monitor", icon: svgPulse }
+    { id: "monitor", name: "Monitor", icon: svgPulse },
+    { id: "chess", name: "Schach", icon: svgChess }
   ];
 
   // Panel-Daten (Reihenfolge, Notizen, To-dos, Links) – serverseitig gespeichert.
@@ -1910,11 +1961,11 @@
     }));
   }
 
-  const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", settings: "Einstellungen" };
+  const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", chess: "Schach", settings: "Einstellungen" };
   function selectView(view) {
     curView = view;
     const isCat = view.startsWith("cat:");
-    ["antixray", "notes", "links", "tools", "monitor", "settings", "cat"].forEach(v => {
+    ["antixray", "notes", "links", "tools", "monitor", "chess", "settings", "cat"].forEach(v => {
       const e = $("#view-" + v); if (e) e.classList.toggle("hidden", v !== (isCat ? "cat" : view));
     });
     $("#aside").classList.toggle("hidden", view !== "antixray");
@@ -1927,6 +1978,7 @@
     else if (view === "links") renderLinks();
     else if (view === "tools") renderTools();
     else if (view === "monitor") { lastMonSig = ""; renderMonitor(); }
+    else if (view === "chess") renderChess();
     else if (isCat) {
       const id = view.slice(4);
       const c = ((state && state.categories) || []).find(x => x.id === id);
@@ -1952,6 +2004,310 @@
       }
     }
     lastRailSig = ""; renderRail();
+  }
+
+  // ---------------------------------------------------------------- Schach (Stockfish + Foto-Erkennung)
+  const CZ_PIECE = p => "https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/" + (p === p.toUpperCase() ? "w" : "b") + p.toUpperCase() + ".svg";
+  const CZ_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+  const cz = { pos: null, turn: "w", flipped: false, sel: "P", ep: "-", lines: [], hl: [], built: false, busy: false, ChessLib: null, recOk: null, level: "best", pick: null };
+  try { cz.level = localStorage.getItem("cz_level") || "best"; } catch (_) {}
+  // Zugstärken: maximaler Verlust gegenüber dem besten Zug (in Hundertstel-Bauern)
+  const CZ_LEVELS = [
+    { id: "best", name: "Bester", min: 0, max: 0 },
+    { id: "great", name: "Sehr gut", min: 1, max: 30 },
+    { id: "good", name: "Gut", min: 31, max: 80 },
+    { id: "ok", name: "Solide", min: 81, max: 160 }
+  ];
+  const czq = id => document.getElementById(id);
+  import("https://cdn.jsdelivr.net/npm/chess.js@1/+esm").then(m => { cz.ChessLib = m.Chess; }).catch(() => {});
+
+  function czParse(pl) { return pl.split("/").map(r => { const row = []; for (const c of r) /\d/.test(c) ? row.push(...Array(+c).fill("")) : row.push(c); return row; }); }
+  function czPlacement() {
+    return cz.pos.map(row => { let s = "", e = 0; for (const c of row) { if (!c) e++; else { if (e) { s += e; e = 0; } s += c; } } return s + (e || ""); }).join("/");
+  }
+  function czCastling() {
+    const p = cz.pos; let c = "";
+    if (p[7][4] === "K") { if (p[7][7] === "R") c += "K"; if (p[7][0] === "R") c += "Q"; }
+    if (p[0][4] === "k") { if (p[0][7] === "r") c += "k"; if (p[0][0] === "r") c += "q"; }
+    return c || "-";
+  }
+  const czFen = () => czPlacement() + " " + cz.turn + " " + czCastling() + " " + cz.ep + " 0 1";
+  const czSq = (r, f) => "abcdefgh"[f] + (8 - r);
+  const czIdx = s => [8 - +s[1], "abcdefgh".indexOf(s[0])];
+
+  function czBuild() {
+    const v = czq("view-chess");
+    v.innerHTML = `
+      <div class="cz-grid">
+        <div>
+          <div class="cz-boardwrap">
+            <div class="cz-evalbar" id="cz-evalbar"><div class="w" id="cz-evalw"></div></div>
+            <div class="cz-boardbox">
+              <div class="cz-board" id="cz-board" role="grid" aria-label="Schachbrett"></div>
+              <svg class="cz-arrows" id="cz-arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="cz-row">
+            <div class="seg" style="flex:1;display:flex">
+              <button type="button" id="cz-tw" style="flex:1">Weiss am Zug</button>
+              <button type="button" id="cz-tb" style="flex:1">Schwarz am Zug</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <section class="card card-body">
+            <div class="cz-photo">
+              <label class="btn primary" for="cz-cam">📷 Foto</label>
+              <label class="btn" for="cz-gal">🖼️ Galerie</label>
+              <input id="cz-cam" type="file" accept="image/*" capture="environment">
+              <input id="cz-gal" type="file" accept="image/*">
+            </div>
+            <div id="cz-recmsg"></div>
+            <div class="hint" style="margin-top:12px">Welchen Zug willst du sehen?</div>
+            <div class="seg cz-levels" id="cz-levels" style="display:flex;margin-top:6px"></div>
+            <div class="cz-row">
+              <button class="btn primary" type="button" id="cz-go" style="flex:3">🔍 Zug finden</button>
+              <select id="cz-time" aria-label="Denkzeit" style="flex:1">
+                <option value="1000">1 s</option><option value="2000" selected>2 s</option><option value="4000">4 s</option>
+              </select>
+            </div>
+            <div id="cz-result"></div>
+          </section>
+          <section class="card card-body" style="margin-top:14px">
+            <div class="hint" style="margin-top:0">Stellung korrigieren: Figur wählen, dann aufs Feld tippen (nochmal tippen entfernt sie).</div>
+            <div class="cz-pal" id="cz-pal"></div>
+            <div class="cz-row">
+              <button class="btn small" type="button" id="cz-flip">⇅ Drehen</button>
+              <button class="btn small" type="button" id="cz-start">Grundstellung</button>
+              <button class="btn small" type="button" id="cz-clear">Leeren</button>
+            </div>
+            <div class="cz-row"><input type="text" class="cz-fen" id="cz-fen" spellcheck="false" autocapitalize="off" aria-label="FEN"></div>
+            <div class="cz-row">
+              <button class="btn small" type="button" id="cz-loadfen">FEN laden</button>
+              <button class="btn small" type="button" id="cz-copyfen">FEN kopieren</button>
+            </div>
+          </section>
+          <div class="hint">Nur zum Analysieren und Üben. In laufenden Partien gegen Menschen ist Engine-Hilfe Betrug.</div>
+        </div>
+      </div>`;
+
+    const lv = czq("cz-levels");
+    CZ_LEVELS.forEach(L => {
+      const b = el("button", { type: "button", style: "flex:1", "data-lv": L.id }, L.name);
+      b.addEventListener("click", () => {
+        cz.level = L.id; try { localStorage.setItem("cz_level", L.id); } catch (_) {}
+        lv.querySelectorAll("button").forEach(x => x.classList.toggle("on-active", x === b));
+        if (cz.lines.length) czShow(); else czAnalyze();
+      });
+      if (L.id === cz.level) b.classList.add("on-active");
+      lv.append(b);
+    });
+    const pal = czq("cz-pal");
+    ["K", "Q", "R", "B", "N", "P", "x", "k", "q", "r", "b", "n", "p"].forEach(p => {
+      const b = el("button", { type: "button", class: (p === "x" ? "x" : "") + (p === cz.sel ? " sel" : ""), "aria-label": p === "x" ? "Radierer" : "Figur " + p });
+      if (p === "x") b.textContent = "✕"; else b.append(el("img", { src: CZ_PIECE(p), alt: "" }));
+      b.addEventListener("click", () => { cz.sel = p; pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); });
+      pal.append(b);
+    });
+    ["cz-cam", "cz-gal"].forEach(id => czq(id).addEventListener("change", e => { const f = e.target.files[0]; if (f) czRecognize(f); e.target.value = ""; }));
+    czq("cz-tw").addEventListener("click", () => { cz.turn = "w"; czStale(); czRender(); });
+    czq("cz-tb").addEventListener("click", () => { cz.turn = "b"; czStale(); czRender(); });
+    czq("cz-flip").addEventListener("click", () => { cz.flipped = !cz.flipped; czRender(); });
+    czq("cz-start").addEventListener("click", () => { cz.pos = czParse(CZ_START); cz.turn = "w"; cz.ep = "-"; czStale(); czRender(); });
+    czq("cz-clear").addEventListener("click", () => { cz.pos = czParse("8/8/8/8/8/8/8/8"); cz.ep = "-"; czStale(); czRender(); });
+    czq("cz-go").addEventListener("click", czAnalyze);
+    czq("cz-loadfen").addEventListener("click", () => {
+      const parts = czq("cz-fen").value.trim().split(/\s+/);
+      if (!parts[0] || parts[0].split("/").length !== 8) { toast("Ungültige FEN"); return; }
+      cz.pos = czParse(parts[0]); cz.turn = parts[1] === "b" ? "b" : "w"; cz.ep = /^[a-h][36]$/.test(parts[3] || "") ? parts[3] : "-"; czStale(); czRender();
+    });
+    czq("cz-copyfen").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(czFen()).then(() => toast("FEN kopiert")); });
+    cz.built = true;
+  }
+
+  function renderChess() {
+    if (!cz.pos) cz.pos = czParse(CZ_START);
+    if (!cz.built) czBuild();
+    czRender();
+    if (cz.recOk === null) {
+      api("/api/admin/chess/info").then(d => {
+        cz.recOk = !!d.recognition;
+        if (!cz.recOk) czq("cz-recmsg").innerHTML = '<div class="cz-msg warn">Foto-Erkennung ist noch nicht aktiv: Auf Render fehlt die Umgebungsvariable ANTHROPIC_API_KEY. Die Stellung kannst du trotzdem von Hand setzen.</div>';
+      }).catch(() => {});
+    }
+  }
+
+  function czRender() {
+    const b = czq("cz-board"); if (!b) return;
+    const frag = [];
+    for (let i = 0; i < 64; i++) {
+      const vr = Math.floor(i / 8), vf = i % 8;
+      const r = cz.flipped ? 7 - vr : vr, f = cz.flipped ? 7 - vf : vf;
+      const d = el("div", { class: "cz-sq " + ((r + f) % 2 ? "d" : "l") + (cz.hl.includes(czSq(r, f)) ? " hl" : ""), role: "gridcell", "aria-label": czSq(r, f) + (cz.pos[r][f] ? " " + cz.pos[r][f] : "") });
+      if (cz.pos[r][f]) d.append(el("img", { src: CZ_PIECE(cz.pos[r][f]), alt: "" }));
+      if (vf === 0) d.append(el("span", { class: "cz-co r", style: "left:3px;right:auto" }, String(8 - r)));
+      if (vr === 7) d.append(el("span", { class: "cz-co f", style: "left:auto;right:3px" }, "abcdefgh"[f]));
+      d.addEventListener("click", () => {
+        cz.pos[r][f] = (cz.sel === "x" || cz.pos[r][f] === cz.sel) ? "" : cz.sel;
+        cz.ep = "-"; czStale(); czRender();
+      });
+      frag.push(d);
+    }
+    b.replaceChildren(...frag);
+    czq("cz-fen").value = czFen();
+    czq("cz-tw").classList.toggle("on-active", cz.turn === "w");
+    czq("cz-tb").classList.toggle("on-active", cz.turn === "b");
+    czq("cz-evalbar").classList.toggle("flip", cz.flipped);
+    czArrows();
+  }
+
+  function czStale() { cz.pick = 0; cz.lines = []; cz.hl = []; const r = czq("cz-result"); if (r) r.replaceChildren(); czEval(null); }
+
+  function czArrows() {
+    const svg = czq("cz-arrows");
+    let h = '<defs><marker id="cz-ah1" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#15781B"/></marker>'
+          + '<marker id="cz-ah2" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#003088"/></marker></defs>';
+    (cz.lines.length ? [cz.lines[cz.pick || 0]] : []).forEach(l => {
+      const main = true, mv = l.pv[0];
+      const [r1, f1] = czIdx(mv.slice(0, 2)), [r2, f2] = czIdx(mv.slice(2, 4));
+      const P = (r, f) => [(cz.flipped ? 7 - f : f) + .5, (cz.flipped ? 7 - r : r) + .5];
+      const [x1, y1] = P(r1, f1), [x2, y2] = P(r2, f2);
+      const len = Math.hypot(x2 - x1, y2 - y1), k = (len - .35) / len;
+      h += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + (x1 + (x2 - x1) * k) + '" y2="' + (y1 + (y2 - y1) * k) + '" stroke="' + (main ? "#15781B" : "#003088")
+         + '" stroke-width="' + (main ? .18 : .12) + '" stroke-linecap="round" opacity="' + (main ? .85 : .5) + '" marker-end="url(#cz-ah' + (main ? 1 : 2) + ')"/>';
+    });
+    svg.innerHTML = h;
+  }
+
+  function czEvalText(l) {
+    if (l.scoreType === "mate") return (l.score > 0 ? "#" : "#-") + Math.abs(l.score);
+    const v = l.score / 100; return (v > 0 ? "+" : "") + v.toFixed(2);
+  }
+  function czEval(l) {
+    let pct = 50;
+    if (l) pct = l.scoreType === "mate" ? (l.score > 0 ? 100 : 0) : 50 + 50 * (2 / (1 + Math.exp(-0.004 * l.score)) - 1);
+    const w = czq("cz-evalw"); if (w) w.style.height = pct + "%";
+  }
+
+  // UCI-Züge in lesbare Notation (z. B. Sf3) umwandeln, falls chess.js geladen ist.
+  function czSan(fen, uciMoves) {
+    if (!cz.ChessLib) return uciMoves.slice();
+    try {
+      const g = new cz.ChessLib(fen), out = [];
+      for (const m of uciMoves) {
+        const r = g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+        out.push(r.san.replace(/[QRBN]/g, c => ({ Q: "D", R: "T", B: "L", N: "S" })[c]));
+      }
+      return out;
+    } catch (_) { return uciMoves.slice(); }
+  }
+
+  // Bewertung aus Sicht der Seite am Zug in Hundertstel-Bauern (Matt = sehr gross)
+  function czCp(l) {
+    const v = l.scoreType === "mate" ? (l.score > 0 ? 100000 - l.score * 100 : -100000 - l.score * 100) : l.score;
+    return cz.turn === "w" ? v : -v;
+  }
+  function czLoss(l) { return Math.max(0, czCp(cz.lines[0]) - czCp(l)); }
+  function czLabel(l, i) {
+    if (i === 0) return "Bester";
+    const loss = czLoss(l);
+    for (const L of CZ_LEVELS.slice(1)) if (loss <= L.max) return L.name;
+    return "Schwach";
+  }
+  // Passenden Zug zur gewählten Stärke suchen; gibt es keinen, den nächstbesten nehmen.
+  function czPickLine() {
+    const L = CZ_LEVELS.find(x => x.id === cz.level) || CZ_LEVELS[0];
+    if (L.id === "best") return { idx: 0, exact: true };
+    const cands = cz.lines.map((l, i) => ({ i, loss: czLoss(l) })).filter(c => c.i > 0);
+    const hit = cands.find(c => c.loss >= L.min && c.loss <= L.max);
+    if (hit) return { idx: hit.i, exact: true };
+    if (!cands.length) return { idx: 0, exact: false };
+    const target = (L.min + L.max) / 2;
+    cands.sort((a, b) => Math.abs(a.loss - target) - Math.abs(b.loss - target));
+    return { idx: cands[0].i, exact: false };
+  }
+
+  async function czAnalyze() {
+    if (cz.busy) return;
+    const btn = czq("cz-go"), box = czq("cz-result");
+    cz.busy = true; btn.disabled = true; btn.innerHTML = '<span class="cz-spin"></span> Stockfish rechnet…';
+    const fen = czFen();
+    try {
+      const d = await api("/api/admin/chess/analyze", { fen, millis: +czq("cz-time").value, lines: 8 });
+      if (!d.lines || !d.lines.length) {
+        cz.lines = []; czEval(null); czRender();
+        box.innerHTML = '<div class="cz-msg">' + (d.bestmove === "(none)" ? "Keine Züge möglich: Matt oder Patt." : "Keine Analyse erhalten.") + "</div>";
+        return;
+      }
+      cz.lines = d.lines; cz.fen = fen;
+      cz.san = d.lines.map(l => czSan(fen, l.pv));
+      czShow();
+    } catch (e) {
+      box.innerHTML = ""; box.append(el("div", { class: "cz-msg err" }, e.message));
+    } finally {
+      cz.busy = false; btn.disabled = false; btn.textContent = "🔍 Zug finden";
+    }
+  }
+
+  function czShow() {
+    const box = czq("cz-result");
+    const L = CZ_LEVELS.find(x => x.id === cz.level) || CZ_LEVELS[0];
+    const pick = czPickLine(), line = cz.lines[pick.idx], uci = line.pv[0];
+    cz.pick = pick.idx;
+    cz.hl = [uci.slice(0, 2), uci.slice(2, 4)];
+    czEval(cz.lines[0]); czRender();
+    const lossTxt = pick.idx === 0 ? "" : " · " + (czLoss(line) / 100).toFixed(2) + " schlechter als bester";
+    box.replaceChildren(
+      el("div", { class: "hint", style: "margin-top:12px" }, ({ "Bester": "Bester", "Sehr gut": "Sehr guter", "Gut": "Guter", "Solide": "Solider", "Schwach": "Schwacher" })[czLabel(line, pick.idx)] + " Zug für " + (cz.turn === "w" ? "Weiss" : "Schwarz")),
+      el("div", { class: "cz-best" }, cz.san[pick.idx][0], el("small", {}, czEvalText(line) + lossTxt)),
+      pick.exact ? null : el("div", { class: "cz-msg warn" }, "Keinen Zug genau in der Stufe „" + L.name + "“ gefunden, das ist der passendste."),
+      el("div", { style: "margin-top:8px" }, ...cz.lines.slice(0, 6).map((l, i) => el("div", { class: "cz-line" + (i === pick.idx ? " pick" : "") },
+        el("b", {}, czEvalText(l)), el("em", {}, czLabel(l, i)), el("span", {}, cz.san[i].slice(0, 8).join(" "))))),
+      el("div", { class: "cz-row" }, el("button", { class: "btn", type: "button", onclick: () => { czApply(uci); czAnalyze(); } }, "▶ Zug ausführen")));
+    [...box.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+  }
+
+  function czApply(uci) {
+    const [r1, f1] = czIdx(uci.slice(0, 2)), [r2, f2] = czIdx(uci.slice(2, 4));
+    const p = cz.pos[r1][f1]; if (!p) return;
+    cz.ep = "-";
+    if (p.toUpperCase() === "K" && Math.abs(f2 - f1) === 2) {          // Rochade: Turm mitziehen
+      const [rf, rt] = f2 > f1 ? [7, 5] : [0, 3];
+      cz.pos[r1][rt] = cz.pos[r1][rf]; cz.pos[r1][rf] = "";
+    }
+    if (p.toUpperCase() === "P") {
+      if (f1 !== f2 && !cz.pos[r2][f2]) cz.pos[r1][f2] = "";            // en passant
+      if (Math.abs(r2 - r1) === 2) cz.ep = czSq((r1 + r2) / 2, f1);
+    }
+    cz.pos[r2][f2] = uci[4] ? (p === p.toUpperCase() ? uci[4].toUpperCase() : uci[4]) : p;
+    cz.pos[r1][f1] = "";
+    cz.turn = cz.turn === "w" ? "b" : "w";
+    czStale();
+  }
+
+  async function czShrink(file) {
+    const img = await createImageBitmap(file);
+    const s = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.88).split(",")[1];
+  }
+
+  async function czRecognize(file) {
+    const m = czq("cz-recmsg");
+    m.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Erkenne Stellung…</div>';
+    try {
+      const image = await czShrink(file);
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image });
+      cz.pos = czParse(d.placement); cz.ep = "-"; czStale(); czRender();
+      const sure = d.confidence === "hoch";
+      m.replaceChildren(el("div", { class: "cz-msg " + (sure ? "ok" : "warn") },
+        "✓ Stellung erkannt" + (d.confidence ? " (Sicherheit: " + d.confidence + ")" : "") + ". Prüfe kurz, wer am Zug ist, und korrigiere falsche Figuren unten.",
+        d.note ? el("div", { style: "margin-top:4px" }, d.note) : null));
+    } catch (e) {
+      m.replaceChildren(el("div", { class: "cz-msg err" }, e.message || "Erkennung fehlgeschlagen"));
+    }
   }
 
   function selectTab(tab) {

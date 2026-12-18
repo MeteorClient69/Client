@@ -51,6 +51,10 @@ Oder mit Docker: `docker build -t antixray-license . && docker run -p 8080:8080 
   Spieler sehen dann alle Erze.
 * **Verlauf**: was wann passiert ist (neue Server, Sperren, Statuswechsel).
 * **Einstellungen**: öffentliche Adresse und Prüf-Intervall.
+* **Schach** (Modul links): Stockfish im Panel. Foto vom Brett machen oder Stellung von Hand setzen,
+  dann den Zug anzeigen lassen. Wählbar ist die Stärke: **Bester**, **Sehr gut** (bis 0,3 Bauern schlechter),
+  **Gut** (bis 0,8) oder **Solide** (bis 1,6). Für die Foto-Erkennung auf Render die Umgebungsvariable
+  `ANTHROPIC_API_KEY` setzen (optional `ANTHROPIC_MODEL`, Standard `claude-sonnet-5-5`).
 
 Sperren wirken **sofort** (etwa 1 Sekunde): Jedes Plugin hält eine Live-Verbindung zum
 Lizenz-Server offen und prüft seine Lizenz direkt neu, sobald du im Panel etwas änderst.
