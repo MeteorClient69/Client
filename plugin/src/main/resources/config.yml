@@ -20,6 +20,9 @@ fake-ores:
   enabled: true
   per-chunk: 45
   max-vein: 4
+fake-structures:
+  enabled: true
+  per-chunk: 2
 environments:
   NORMAL:
     max-y: 80

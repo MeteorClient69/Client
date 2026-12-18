@@ -20,6 +20,67 @@ import java.util.logging.Logger;
 /** Unveränderliche, geparste Konfiguration. */
 public final class Settings {
 
+    /** Eine vorgetäuschte Struktur (Höhle, Spawner, Ancient City, Schatz, Unsinn ...). */
+    static final class Feature {
+        final BlockData fill;
+        final BlockData[] cores;
+        final int coreChance;   // Prozent
+        final int sizeMin, sizeMax;
+        final int weight;
+        final boolean deepOnly; // nur unter Y=0
+
+        Feature(BlockData fill, BlockData[] cores, int coreChance, int sizeMin, int sizeMax, int weight, boolean deepOnly) {
+            this.fill = fill;
+            this.cores = cores;
+            this.coreChance = coreChance;
+            this.sizeMin = sizeMin;
+            this.sizeMax = sizeMax;
+            this.weight = weight;
+            this.deepOnly = deepOnly;
+        }
+
+        int size(Random r) {
+            return sizeMax <= sizeMin ? sizeMin : sizeMin + r.nextInt(sizeMax - sizeMin + 1);
+        }
+
+        /** Block für eine Position: meist Füllung, manchmal ein Kern-Block. */
+        BlockData block(Random r) {
+            if (cores.length > 0 && r.nextInt(100) < coreChance) return cores[r.nextInt(cores.length)];
+            return fill;
+        }
+    }
+
+    /** Sammlung der Fake-Strukturen samt gewichteter Auswahl. */
+    static final class FakeStructures {
+        final boolean enabled;
+        final int perChunk;
+        final Feature[] features;
+        private final int[] cum;
+        private final int total;
+
+        FakeStructures(boolean enabled, int perChunk, List<Feature> list) {
+            this.enabled = enabled;
+            this.perChunk = perChunk;
+            this.features = list.toArray(new Feature[0]);
+            this.cum = new int[features.length];
+            int acc = 0;
+            for (int i = 0; i < features.length; i++) { acc += features[i].weight; cum[i] = acc; }
+            this.total = acc;
+        }
+
+        boolean canUse() {
+            return enabled && perChunk > 0 && features.length > 0 && total > 0;
+        }
+
+        Feature pick(Random r) {
+            int v = r.nextInt(total);
+            int idx = 0;
+            while (idx < cum.length && v >= cum[idx]) idx++;
+            if (idx >= features.length) idx = features.length - 1;
+            return features[idx];
+        }
+    }
+
     /** Einstellungen für eine Dimension. */
     public static final class Env {
         final int maxY;
@@ -37,9 +98,13 @@ public final class Settings {
         private final int[] fakeCumWeights;
         private final int fakeTotalWeight;
 
+        // Fake-Strukturen (dimensionsübergreifend gleich)
+        final FakeStructures structures;
+
         Env(int maxY, Set<Material> hidden, BlockData replacement, BlockData deepslateReplacement,
             boolean fakeOres, int fakePerChunk, int fakeMaxVein, Set<Material> stoneLike,
-            BlockData[] fakeData, BlockData[] fakeDataDeep, int[] fakeCumWeights, int fakeTotalWeight) {
+            BlockData[] fakeData, BlockData[] fakeDataDeep, int[] fakeCumWeights, int fakeTotalWeight,
+            FakeStructures structures) {
             this.maxY = maxY;
             this.hidden = hidden;
             this.replacement = replacement;
@@ -52,6 +117,7 @@ public final class Settings {
             this.fakeDataDeep = fakeDataDeep;
             this.fakeCumWeights = fakeCumWeights;
             this.fakeTotalWeight = fakeTotalWeight;
+            this.structures = structures;
         }
 
         boolean isHidden(Material m) {
@@ -65,18 +131,15 @@ public final class Settings {
             return replacement;
         }
 
-        /** Dürfen in dieser Dimension Fake-Erze gesetzt werden? */
         boolean canFake() {
             return fakeOres && fakePerChunk > 0 && stoneLike != null && !stoneLike.isEmpty()
                     && fakeData != null && fakeData.length > 0 && fakeTotalWeight > 0;
         }
 
-        /** Ist dieser Block ein "Füll"-Stein, auf dem ein Fake-Erz sitzen darf? */
         boolean isStoneLike(Material m) {
             return stoneLike.contains(m);
         }
 
-        /** Wählt gewichtet eine Fake-Erz-Variante (deepslate, wenn passend). */
         BlockData pickFake(boolean deep, Random rng) {
             int r = rng.nextInt(fakeTotalWeight);
             int idx = 0;
@@ -101,7 +164,6 @@ public final class Settings {
         this.environments = environments;
     }
 
-    /** Liefert die Dimensions-Einstellungen, oder null wenn AntiXray in dieser Welt aus ist. */
     Env forWorld(World world) {
         if (!worlds.isEmpty() && !worlds.contains(world.getName().toLowerCase(Locale.ROOT))) {
             return null;
@@ -122,6 +184,10 @@ public final class Settings {
         boolean fakeOn = cfg.getBoolean("fake-ores.enabled", true);
         int fakePerChunk = Math.max(0, Math.min(400, cfg.getInt("fake-ores.per-chunk", 45)));
         int fakeMaxVein = Math.max(1, Math.min(16, cfg.getInt("fake-ores.max-vein", 4)));
+
+        boolean structOn = cfg.getBoolean("fake-structures.enabled", true);
+        int structPerChunk = Math.max(0, Math.min(16, cfg.getInt("fake-structures.per-chunk", 2)));
+        FakeStructures structures = buildStructures(structOn, structPerChunk, log);
 
         Map<World.Environment, Env> envs = new EnumMap<>(World.Environment.class);
         ConfigurationSection sec = cfg.getConfigurationSection("environments");
@@ -151,7 +217,7 @@ public final class Settings {
                 BlockData deepRepl = deep == null ? null : parseBlock(deep, Material.DEEPSLATE, log);
 
                 envs.put(environment, buildEnv(environment, e.getInt("max-y", 64), hidden, repl, deepRepl,
-                        fakeOn, fakePerChunk, fakeMaxVein));
+                        fakeOn, fakePerChunk, fakeMaxVein, structures));
             }
         }
         return new Settings(worlds, radius, interval, useProtocolLib, envs);
@@ -159,8 +225,7 @@ public final class Settings {
 
     private static Env buildEnv(World.Environment environment, int maxY, Set<Material> hidden,
                                 BlockData repl, BlockData deepRepl,
-                                boolean fakeOn, int fakePerChunk, int fakeMaxVein) {
-        // Fake-Erz-Pool automatisch aus den versteckten Erzen ableiten (nur Basis-Varianten).
+                                boolean fakeOn, int fakePerChunk, int fakeMaxVein, FakeStructures structures) {
         List<Material> pool = new ArrayList<>();
         for (Material m : hidden) {
             String n = m.name();
@@ -195,10 +260,63 @@ public final class Settings {
         Set<Material> stoneLike = stoneLikeFor(environment, repl, deepRepl);
 
         return new Env(maxY, hidden, repl, deepRepl, fakeOn, fakePerChunk, fakeMaxVein,
-                stoneLike, fakeData, fakeDataDeep, cum, total);
+                stoneLike, fakeData, fakeDataDeep, cum, total, structures);
     }
 
-    /** Welche Füllblöcke dürfen heimlich zu Fake-Erz werden (undurchsichtiger Naturstein). */
+    // ------------------------------------------------------------------ Fake-Strukturen
+
+    private static FakeStructures buildStructures(boolean enabled, int perChunk, Logger log) {
+        List<Feature> list = new ArrayList<>();
+        if (enabled && perChunk > 0) {
+            BlockData air = bd("AIR");
+            if (air != null) {
+                // Leere Höhle
+                list.add(new Feature(air, new BlockData[0], 0, 14, 40, 30, false));
+                // Spawner-Nest
+                addFeature(list, air, new String[]{"SPAWNER"}, 45, 5, 9, 12, false);
+                // Verlies (Spawner + Truhen + Spinnweben)
+                addFeature(list, air, new String[]{"SPAWNER", "CHEST", "COBWEB", "MOSSY_COBBLESTONE"}, 22, 10, 18, 14, false);
+                // Mineshaft
+                addFeature(list, air, new String[]{"OAK_PLANKS", "OAK_FENCE", "RAIL", "COBWEB", "CHEST", "TORCH"}, 25, 16, 30, 12, false);
+                // Schatzkammer (offensichtlich zu gut)
+                addFeature(list, air, new String[]{"CHEST", "GOLD_BLOCK", "DIAMOND_BLOCK", "EMERALD_BLOCK"}, 55, 6, 12, 8, false);
+            }
+            // Ancient City (nur tief), Füllung = Sculk
+            addFeature(list, "SCULK", new String[]{"SCULK_CATALYST", "SCULK_SHRIEKER", "SCULK_SENSOR",
+                    "REINFORCED_DEEPSLATE", "SOUL_LANTERN", "CHEST"}, 18, 25, 55, 10, true);
+            // Völliger Unsinn: massive Blöcke, die klar nicht stimmen können
+            for (String n : new String[]{"DIAMOND_BLOCK", "EMERALD_BLOCK", "NETHERITE_BLOCK", "BEACON", "GOLD_BLOCK", "ANCIENT_DEBRIS"}) {
+                BlockData f = bd(n);
+                if (f != null) list.add(new Feature(f, new BlockData[0], 0, 8, 16, 4, false));
+            }
+        }
+        if (list.isEmpty() && enabled && perChunk > 0) {
+            log.warning("Fake-Strukturen aktiviert, aber keine passenden Blöcke gefunden.");
+        }
+        return new FakeStructures(enabled, perChunk, list);
+    }
+
+    private static void addFeature(List<Feature> list, String fillName, String[] coreNames,
+                                   int coreChance, int sizeMin, int sizeMax, int weight, boolean deepOnly) {
+        addFeature(list, bd(fillName), coreNames, coreChance, sizeMin, sizeMax, weight, deepOnly);
+    }
+
+    private static void addFeature(List<Feature> list, BlockData fill, String[] coreNames,
+                                   int coreChance, int sizeMin, int sizeMax, int weight, boolean deepOnly) {
+        if (fill == null) return;
+        List<BlockData> cores = new ArrayList<>();
+        for (String n : coreNames) {
+            BlockData b = bd(n);
+            if (b != null) cores.add(b);
+        }
+        list.add(new Feature(fill, cores.toArray(new BlockData[0]), coreChance, sizeMin, sizeMax, weight, deepOnly));
+    }
+
+    private static BlockData bd(String name) {
+        Material m = Material.matchMaterial(name);
+        return (m != null && m.isBlock()) ? m.createBlockData() : null;
+    }
+
     private static Set<Material> stoneLikeFor(World.Environment environment, BlockData repl, BlockData deepRepl) {
         Set<Material> set = EnumSet.noneOf(Material.class);
         String[] names;
@@ -216,7 +334,6 @@ public final class Settings {
         return set;
     }
 
-    /** Gewicht für die Fake-Verteilung: Häufiges öfter, Wertvolles selten (glaubwürdig). */
     private static int weightFor(Material m) {
         String n = m.name();
         if (n.contains("COAL")) return 30;

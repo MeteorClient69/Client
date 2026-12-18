@@ -124,7 +124,67 @@ final class ChunkScanner {
             }
         }
 
+        // Fake-Strukturen (Höhlen, Spawner, Ancient City, Schätze, Unsinn).
+        if (env.structures != null && env.structures.canUse()) {
+            int want = env.structures.perChunk;
+            int structBudget = Math.min(want * 50, 200);
+            int made = 0;
+            int off = rng.nextInt(Math.max(1, rsize));
+            for (int t = 0; t < rsize && made < want && structBudget > 0; t++) {
+                int i = (off + t) % rsize;
+                int sx = resX[i], sy = resY[i], sz = resZ[i];
+                long sk = BlockKey.pack(baseX + sx, sy, baseZ + sz);
+                if (placed.contains(sk)) continue;
+                if (!isEnclosed(snaps, sx, sy, sz, minY, worldMaxY, env)) continue;
+                Settings.Feature f = env.structures.pick(rng);
+                if (f.deepOnly && sy >= 0) continue;
+                int size = Math.min(f.size(rng), structBudget);
+                int n = growStructure(snaps, env, baseX, baseZ, sx, sy, sz, size, minY, top,
+                        worldMaxY, placed, fake, fakeData, f, rng);
+                if (n > 0) { made++; structBudget -= n; }
+            }
+        }
+
         return new Result(hideArr, fake.toArray(), fakeData.toArray(new BlockData[0]));
+    }
+
+    /** Lässt eine Fake-Struktur als Blob aus eingeschlossenem Füllstein wachsen. */
+    private static int growStructure(ChunkSnapshot[][] snaps, Settings.Env env, int baseX, int baseZ,
+                                     int sx, int sy, int sz, int size, int minY, int top, int worldMaxY,
+                                     HashSet<Long> placed, LongList fake, ArrayList<BlockData> fakeData,
+                                     Settings.Feature f, Random rng) {
+        long sk = BlockKey.pack(baseX + sx, sy, baseZ + sz);
+        if (!placed.add(sk)) return 0;
+        fake.add(sk);
+        fakeData.add(f.block(rng));
+        int count = 1;
+
+        ChunkSnapshot self = snaps[1][1];
+        java.util.ArrayDeque<int[]> frontier = new java.util.ArrayDeque<>();
+        frontier.add(new int[]{sx, sy, sz});
+        int[] order = {0, 1, 2, 3, 4, 5};
+
+        while (count < size && !frontier.isEmpty()) {
+            int[] c = frontier.poll();
+            for (int a = 5; a > 0; a--) {
+                int b = rng.nextInt(a + 1);
+                int tmp = order[a]; order[a] = order[b]; order[b] = tmp;
+            }
+            for (int d : order) {
+                int nx = c[0] + DIRX[d], ny = c[1] + DIRY[d], nz = c[2] + DIRZ[d];
+                if (nx < 0 || nx > 15 || nz < 0 || nz > 15 || ny < minY || ny > top) continue;
+                Material nm = self.getBlockType(nx, ny, nz);
+                if (!env.isStoneLike(nm)) continue;
+                if (!isEnclosed(snaps, nx, ny, nz, minY, worldMaxY, env)) continue;
+                long nk = BlockKey.pack(baseX + nx, ny, baseZ + nz);
+                if (!placed.add(nk)) continue;
+                fake.add(nk);
+                fakeData.add(f.block(rng));
+                frontier.add(new int[]{nx, ny, nz});
+                if (++count >= size) break;
+            }
+        }
+        return count;
     }
 
     private static long chunkSeed(int cx, int cz) {
