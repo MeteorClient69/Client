@@ -30,6 +30,25 @@ final class Store {
 
     static final long ONLINE_MILLIS = 75_000;
 
+    static final class Monitor {
+        String id = "";
+        String name = "";
+        String url = "";
+        String status = "unknown";   // up | down | unknown
+        long ms = -1;
+        long checkedAt = 0;
+        Map<String, Object> toJson() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            m.put("name", name);
+            m.put("url", url);
+            m.put("status", status);
+            m.put("ms", ms);
+            m.put("checkedAt", checkedAt);
+            return m;
+        }
+    }
+
     static final class Category {
         String id = "";
         String name = "";
@@ -171,6 +190,7 @@ final class Store {
     boolean totpEnabled = false;
     String appData = "";
     final List<Category> categories = new ArrayList<>();
+    final List<Monitor> monitors = new ArrayList<>();
     final Map<String, LicenseKey> keys = new LinkedHashMap<>();
     final Map<String, ServerInfo> servers = new LinkedHashMap<>();
     final Deque<Map<String, Object>> events = new ArrayDeque<>();
@@ -229,6 +249,23 @@ final class Store {
         theme = Json.str(root, "theme", "");
         totpSecret = Json.str(root, "totpSecret", "");
         totpEnabled = Json.bool(root, "totpEnabled", false);
+        appData = Json.str(root, "appData", "");
+        monitors.clear();
+        if (root.get("monitors") instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map) {
+                    Map<String, Object> mm = (Map<String, Object>) o;
+                    Monitor mo = new Monitor();
+                    mo.id = Json.str(mm, "id", "").trim();
+                    mo.name = Json.str(mm, "name", "").trim();
+                    mo.url = Json.str(mm, "url", "").trim();
+                    mo.status = Json.str(mm, "status", "unknown");
+                    mo.ms = (long) Json.num(mm, "ms", -1);
+                    mo.checkedAt = (long) Json.num(mm, "checkedAt", 0);
+                    if (!mo.id.isEmpty() && !mo.url.isEmpty()) monitors.add(mo);
+                }
+            }
+        }
         categories.clear();
         keys.clear();
         servers.clear();
@@ -275,6 +312,10 @@ final class Store {
         m.put("theme", theme);
         m.put("totpSecret", totpSecret);
         m.put("totpEnabled", totpEnabled);
+        m.put("appData", appData);
+        List<Object> mons = new ArrayList<>();
+        for (Monitor mo : monitors) mons.add(mo.toJson());
+        m.put("monitors", mons);
         List<Object> cats = new ArrayList<>();
         for (Category c : categories) cats.add(c.toJson());
         m.put("categories", cats);

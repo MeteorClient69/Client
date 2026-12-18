@@ -258,6 +258,42 @@
   .embed-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .embed-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--mono); font-size: 12px; }
   .embed-frame { width: 100%; height: calc(100vh - 180px); min-height: 440px; border: 1px solid var(--line2); border-radius: 12px; background: var(--bg2); }
+  .railbtn.dragging { opacity: .35; }
+  .railbtn.drop-to { box-shadow: inset 0 0 0 2px var(--accent); }
+  .mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+  .mod-h { font-weight: 700; font-size: 14px; margin-bottom: 11px; }
+  .tool-out, .tool-ta, .notes-area, #view-notes input[type=text], #view-links input, #view-monitor input, #view-tools input[type=number] {
+    background: #070a0d; border: 1px solid var(--line2); border-radius: 9px; color: var(--text); padding: 9px 11px; font: inherit; box-sizing: border-box; }
+  .tool-out { flex: 1; font-family: var(--mono); font-size: 13px; }
+  .tool-ta { width: 100%; min-height: 84px; resize: vertical; font-family: var(--mono); font-size: 12.5px; }
+  .tool-lab { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+  .notes-area { width: 100%; min-height: 280px; resize: vertical; }
+  .todo-list { display: flex; flex-direction: column; gap: 6px; }
+  .todo-item { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg2); cursor: pointer; }
+  .todo-item .tt { flex: 1; }
+  .todo-item.done .tt { text-decoration: line-through; color: var(--faint); }
+  .todo-x { background: none; border: 0; color: var(--faint); cursor: pointer; font-size: 12px; }
+  .todo-x:hover { color: var(--danger); }
+  #view-links .inline input, #view-monitor .inline input { flex: 1; min-width: 0; }
+  .link-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+  .link-tile { position: relative; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); }
+  .link-tile:hover { border-color: var(--accent-line); }
+  .link-main { display: block; padding: 14px 15px; color: var(--text); text-decoration: none; }
+  .link-t { font-weight: 600; }
+  .link-u { font-size: 11.5px; color: var(--faint); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+  .link-x { position: absolute; top: 8px; right: 8px; background: none; border: 0; color: var(--faint); cursor: pointer; opacity: 0; font-size: 12px; }
+  .link-tile:hover .link-x { opacity: 1; }
+  .mon-list { display: flex; flex-direction: column; gap: 7px; }
+  .mon-row { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); }
+  .mon-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 8px -1px currentColor; }
+  .mon-main { flex: 1; min-width: 0; }
+  .mon-name { font-weight: 600; }
+  .mon-url { font-size: 11.5px; color: var(--faint); font-family: var(--mono); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .mon-url:hover { color: var(--muted); }
+  .mon-status { font-weight: 600; font-size: 12.5px; width: 62px; flex: none; }
+  .mon-ms { color: var(--muted); font-size: 12px; font-family: var(--mono); width: 72px; text-align: right; flex: none; }
+  .mon-when { color: var(--faint); font-size: 11.5px; width: 120px; text-align: right; flex: none; }
+  @media (max-width: 720px) { .mon-ms, .mon-when { display: none; } }
   .twofa-status.ok { color: var(--accent); font-size: 13.5px; font-weight: 600; }
   .twofa-steps { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.75; }
   .twofa-secret { font-family: var(--mono); background: #070a0d; border: 1px solid var(--line2); border-radius: 6px; padding: 2px 8px; color: var(--text); letter-spacing: .08em; }
@@ -582,6 +618,11 @@
       <div id="cat-content"></div>
     </div>
 
+    <div id="view-notes" class="hidden"></div>
+    <div id="view-links" class="hidden"></div>
+    <div id="view-tools" class="hidden"></div>
+    <div id="view-monitor" class="hidden"></div>
+
     <!-- Einstellungen (eigene Seite) -->
     <div id="view-settings" class="hidden">
     <section class="card card-body">
@@ -755,9 +796,14 @@
     renderKeys(s);
     renderEvents(s);
     renderSettings(s);
+    if (!appLoaded) { loadApp(s); appLoaded = true; }
     renderRail();
     renderCatManage();
     renderTwoFa();
+    if (curView === "monitor") {
+      const sig = JSON.stringify((s.monitors || []).map(m => [m.id, m.status, m.ms, m.checkedAt]));
+      if (sig !== lastMonSig) { lastMonSig = sig; renderMonitor(); }
+    }
     if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
   }
 
@@ -1683,34 +1729,78 @@
   let lastRailSig = "";
   const svgDiamond = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
   const svgTag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5V4a1 1 0 0 1 1-1h3.5L21 16.5 16.5 21z"/><path d="M7.5 7.5h.01"/></svg>';
-  const catList = () => [{ id: "antixray", name: "AntiXray", builtin: true }].concat((state && state.categories) || []);
+  const svgNote = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4"/><path d="M8 9h8M8 13h5"/></svg>';
+  const svgLink = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>';
+  const svgTools = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2z"/></svg>';
+  const svgPulse = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>';
+  const MODULES = [
+    { id: "antixray", name: "AntiXray", icon: svgDiamond },
+    { id: "notes", name: "Notizen", icon: svgNote },
+    { id: "links", name: "Links", icon: svgLink },
+    { id: "tools", name: "Werkzeuge", icon: svgTools },
+    { id: "monitor", name: "Monitor", icon: svgPulse }
+  ];
 
+  // Panel-Daten (Reihenfolge, Notizen, To-dos, Links) – serverseitig gespeichert.
+  let app = { order: [], notes: "", todos: [], links: [] };
+  let appLoaded = false, appSaveT = null, lastMonSig = "";
+  function loadApp(s) {
+    try { app = Object.assign({ order: [], notes: "", todos: [], links: [] }, JSON.parse((s.settings && s.settings.appData) || "{}")); } catch (_) {}
+  }
+  function saveApp() {
+    clearTimeout(appSaveT);
+    appSaveT = setTimeout(() => api("/api/admin/settings", { appData: JSON.stringify(app) }).catch(() => {}), 600);
+  }
+
+  function railItems() {
+    const cats = ((state && state.categories) || []).map(c => ({ id: "cat:" + c.id, name: c.name, icon: svgTag }));
+    const all = MODULES.concat(cats);
+    const order = (app && app.order) || [];
+    return all.map((it, i) => ({ it, k: order.indexOf(it.id) < 0 ? 1000 + i : order.indexOf(it.id) }))
+              .sort((a, b) => a.k - b.k).map(x => x.it);
+  }
   function renderRail() {
     const rail = $("#cat-rail"); if (!rail) return;
-    const sig = catList().map(c => c.id + ":" + c.name).join("|") + "#" + curView;
+    const items = railItems();
+    const sig = items.map(i => i.id + ":" + i.name).join("|") + "#" + curView;
     if (sig === lastRailSig) return; lastRailSig = sig;
-    rail.replaceChildren(...catList().map(c => {
-      const active = curView === (c.builtin ? "antixray" : "cat:" + c.id);
-      const b = el("button", { type: "button", class: "railbtn" + (active ? " active" : ""),
-        "data-tip": c.name, title: c.name, onclick: () => selectView(c.builtin ? "antixray" : "cat:" + c.id) });
-      b.innerHTML = c.builtin ? svgDiamond : svgTag;
+    rail.replaceChildren(...items.map(it => {
+      const b = el("button", { type: "button", class: "railbtn" + (curView === it.id ? " active" : ""),
+        "data-tip": it.name, title: it.name, draggable: "true", onclick: () => selectView(it.id) });
+      b.innerHTML = it.icon;
+      b.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); e.dataTransfer.effectAllowed = "move"; b.classList.add("dragging"); });
+      b.addEventListener("dragend", () => b.classList.remove("dragging"));
+      b.addEventListener("dragover", e => { e.preventDefault(); b.classList.add("drop-to"); });
+      b.addEventListener("dragleave", () => b.classList.remove("drop-to"));
+      b.addEventListener("drop", e => { e.preventDefault(); b.classList.remove("drop-to"); reorderRail(e.dataTransfer.getData("text/plain"), it.id); });
       return b;
     }));
   }
+  function reorderRail(fromId, toId) {
+    if (!fromId || fromId === toId) return;
+    let ids = railItems().map(i => i.id).filter(x => x !== fromId);
+    const idx = ids.indexOf(toId);
+    ids.splice(idx < 0 ? ids.length : idx, 0, fromId);
+    app.order = ids; saveApp(); lastRailSig = ""; renderRail();
+  }
 
+  const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", settings: "Einstellungen" };
   function selectView(view) {
     curView = view;
-    const isAx = view === "antixray", isSettings = view === "settings", isCat = view.startsWith("cat:");
-    $("#view-antixray").classList.toggle("hidden", !isAx);
-    $("#view-settings").classList.toggle("hidden", !isSettings);
-    $("#view-cat").classList.toggle("hidden", !isCat);
-    $("#aside").classList.toggle("hidden", !isAx);
-    $("#nav-settings").classList.toggle("active", isSettings);
+    const isCat = view.startsWith("cat:");
+    ["antixray", "notes", "links", "tools", "monitor", "settings", "cat"].forEach(v => {
+      const e = $("#view-" + v); if (e) e.classList.toggle("hidden", v !== (isCat ? "cat" : view));
+    });
+    $("#aside").classList.toggle("hidden", view !== "antixray");
+    $("#nav-settings").classList.toggle("active", view === "settings");
     const tools = $("#cat-tools"); tools.replaceChildren();
     const pt = $("#page-title");
-    if (isAx) pt.textContent = "AntiXray";
-    else if (isSettings) pt.textContent = "Einstellungen";
-    else {
+    if (!isCat) pt.textContent = VIEW_NAMES[view] || "";
+    if (view === "notes") renderNotes();
+    else if (view === "links") renderLinks();
+    else if (view === "tools") renderTools();
+    else if (view === "monitor") { lastMonSig = ""; renderMonitor(); }
+    else if (isCat) {
       const id = view.slice(4);
       const c = ((state && state.categories) || []).find(x => x.id === id);
       const name = c ? c.name : "Kategorie";
@@ -1796,6 +1886,101 @@
       el("button", { class: "btn small", onclick: () => setCatUrl(c.id) }, c.url ? "Link ändern" : "Link"),
       el("button", { class: "btn small", onclick: () => renameCat(c.id) }, "Umbenennen"),
       el("button", { class: "btn small danger", onclick: () => deleteCat(c.id) }, "Löschen"))));
+  }
+
+  // ---------------------------------------------------------------- Module
+  function copyToClip(txt) {
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast("Kopiert."), () => toast("Kopieren nicht möglich."));
+  }
+  function renderNotes() {
+    const v = $("#view-notes"); if (!v) return;
+    const ta = el("textarea", { class: "notes-area", placeholder: "Deine Notizen…" });
+    ta.value = app.notes || "";
+    ta.addEventListener("input", () => { app.notes = ta.value; saveApp(); });
+    const todoInput = el("input", { type: "text", placeholder: "Neue Aufgabe…", maxlength: "200" });
+    const addTodo = () => { const t = todoInput.value.trim(); if (!t) return; (app.todos = app.todos || []).push({ t: t, done: false }); todoInput.value = ""; saveApp(); renderNotes(); };
+    const items = (app.todos || []).map((td, i) => el("label", { class: "todo-item" + (td.done ? " done" : "") },
+      el("input", Object.assign({ type: "checkbox", onchange: () => { td.done = !td.done; saveApp(); renderNotes(); } }, td.done ? { checked: "" } : {})),
+      el("span", { class: "tt" }, td.t),
+      el("button", { class: "todo-x", type: "button", title: "Löschen", onclick: () => { app.todos.splice(i, 1); saveApp(); renderNotes(); } }, "\u2715")));
+    v.replaceChildren(el("div", { class: "mod-grid" },
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "Notizen"), ta),
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "To-dos"),
+        el("form", { class: "inline", style: "margin-bottom:10px", onsubmit: (e) => { e.preventDefault(); addTodo(); } }, todoInput, el("button", { class: "btn primary", type: "submit" }, "Hinzufügen")),
+        (app.todos && app.todos.length) ? el("div", { class: "todo-list" }, ...items) : el("div", { class: "muted" }, "Noch keine Aufgaben."))));
+  }
+  function renderLinks() {
+    const v = $("#view-links"); if (!v) return;
+    const title = el("input", { type: "text", placeholder: "Titel", maxlength: "40" });
+    const url = el("input", { type: "url", placeholder: "https://…" });
+    const add = () => { const u = url.value.trim(); if (!u) return; (app.links = app.links || []).push({ t: title.value.trim() || u, u: u }); title.value = ""; url.value = ""; saveApp(); renderLinks(); };
+    const tiles = (app.links || []).map((lnk, i) => el("div", { class: "link-tile" },
+      el("a", { href: lnk.u, target: "_blank", rel: "noopener", class: "link-main" }, el("div", { class: "link-t" }, lnk.t), el("div", { class: "link-u" }, lnk.u)),
+      el("button", { class: "link-x", type: "button", title: "Entfernen", onclick: () => { app.links.splice(i, 1); saveApp(); renderLinks(); } }, "\u2715")));
+    v.replaceChildren(
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "Link hinzufügen"),
+        el("form", { class: "inline", onsubmit: (e) => { e.preventDefault(); add(); } }, title, url, el("button", { class: "btn primary", type: "submit" }, "Hinzufügen"))),
+      (app.links && app.links.length) ? el("div", { class: "link-grid" }, ...tiles) : el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine Links."));
+  }
+  function genPassword(len, nums, syms) {
+    let set = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+    if (nums) set += "23456789";
+    if (syms) set += "!@#$%^&*-_=+?";
+    const a = new Uint32Array(len); crypto.getRandomValues(a);
+    let s = ""; for (let i = 0; i < len; i++) s += set[a[i] % set.length];
+    return s;
+  }
+  function renderTools() {
+    const v = $("#view-tools"); if (!v) return;
+    const pLen = el("input", { type: "number", min: "6", max: "128", value: "20", style: "width:90px" });
+    const pNum = el("input", { type: "checkbox", checked: "" }), pSym = el("input", { type: "checkbox", checked: "" });
+    const pOut = el("input", { type: "text", readonly: "", class: "tool-out" });
+    const pGen = () => { pOut.value = genPassword(Math.max(6, Math.min(128, (+pLen.value || 20))), pNum.checked, pSym.checked); };
+    pGen();
+    const uOut = el("input", { type: "text", readonly: "", class: "tool-out" });
+    const uGen = () => { uOut.value = (crypto.randomUUID ? crypto.randomUUID() : "(nicht verfügbar)"); }; uGen();
+    const bIn = el("textarea", { class: "tool-ta", placeholder: "Text…" });
+    const bOut = el("textarea", { class: "tool-ta", readonly: "", placeholder: "Ergebnis…" });
+    const bEnc = () => { try { bOut.value = btoa(unescape(encodeURIComponent(bIn.value))); } catch (_) { bOut.value = "(Fehler)"; } };
+    const bDec = () => { try { bOut.value = decodeURIComponent(escape(atob(bIn.value.trim()))); } catch (_) { bOut.value = "(ungültiges Base64)"; } };
+    const sIn = el("textarea", { class: "tool-ta", placeholder: "Text…" });
+    const sOut = el("input", { type: "text", readonly: "", class: "tool-out" });
+    const sha = async () => { try { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sIn.value)); sOut.value = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join(""); } catch (_) { sOut.value = "(Fehler)"; } };
+    v.replaceChildren(el("div", { class: "mod-grid" },
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "Passwort-Generator"),
+        el("div", { class: "inline", style: "flex-wrap:wrap;align-items:center;gap:14px" },
+          el("label", { class: "tool-lab" }, "Länge", pLen),
+          el("label", { class: "tool-lab" }, pNum, "Zahlen"),
+          el("label", { class: "tool-lab" }, pSym, "Sonderzeichen")),
+        el("div", { class: "inline", style: "margin-top:10px" }, pOut, el("button", { class: "btn", type: "button", onclick: pGen }, "Neu"), el("button", { class: "btn", type: "button", onclick: () => copyToClip(pOut.value) }, "Kopieren"))),
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "UUID"),
+        el("div", { class: "inline" }, uOut, el("button", { class: "btn", type: "button", onclick: uGen }, "Neu"), el("button", { class: "btn", type: "button", onclick: () => copyToClip(uOut.value) }, "Kopieren"))),
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "Base64"),
+        bIn, el("div", { class: "inline", style: "margin:8px 0" }, el("button", { class: "btn", type: "button", onclick: bEnc }, "Kodieren"), el("button", { class: "btn", type: "button", onclick: bDec }, "Dekodieren"), el("button", { class: "btn", type: "button", onclick: () => copyToClip(bOut.value) }, "Kopieren")), bOut),
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "SHA-256"),
+        sIn, el("div", { class: "inline", style: "margin:8px 0" }, el("button", { class: "btn", type: "button", onclick: sha }, "Hash berechnen"), el("button", { class: "btn", type: "button", onclick: () => copyToClip(sOut.value) }, "Kopieren")), sOut)));
+  }
+  function renderMonitor() {
+    const v = $("#view-monitor"); if (!v) return;
+    const mons = (state && state.monitors) || [];
+    const name = el("input", { type: "text", placeholder: "Name (optional)", maxlength: "60" });
+    const url = el("input", { type: "url", placeholder: "https://…" });
+    const add = async () => { const u = url.value.trim(); if (!u) return; try { await api("/api/admin/monitors", { name: name.value.trim(), url: u }); await refresh(); lastMonSig = ""; renderMonitor(); } catch (e) { toast(e.message); } };
+    const rows = mons.map(m => {
+      const st = m.status === "up" ? ["#52dd96", "Online"] : m.status === "down" ? ["#ff6b6b", "Offline"] : ["#9aa4b2", "–"];
+      return el("div", { class: "mon-row" },
+        el("span", { class: "mon-dot", style: "background:" + st[0] }),
+        el("div", { class: "mon-main" }, el("div", { class: "mon-name" }, m.name), el("a", { class: "mon-url", href: m.url, target: "_blank", rel: "noopener" }, m.url)),
+        el("span", { class: "mon-status", style: "color:" + st[0] }, st[1]),
+        el("span", { class: "mon-ms" }, m.ms >= 0 ? m.ms + " ms" : ""),
+        el("span", { class: "mon-when" }, m.checkedAt ? ago(m.checkedAt) : "wird geprüft…"),
+        el("button", { class: "btn small danger", type: "button", onclick: async () => { if (!confirm("Monitor entfernen?")) return; try { await api("/api/admin/monitors/" + enc(m.id) + "/delete", {}); await refresh(); lastMonSig = ""; renderMonitor(); } catch (e) { toast(e.message); } } }, "Entfernen"));
+    });
+    v.replaceChildren(
+      el("div", { class: "card card-body" }, el("div", { class: "mod-h" }, "Dienst überwachen"),
+        el("form", { class: "inline", onsubmit: (e) => { e.preventDefault(); add(); } }, name, url, el("button", { class: "btn primary", type: "submit" }, "Hinzufügen")),
+        el("div", { class: "hint", style: "margin-top:8px" }, "Prüft automatisch etwa jede Minute, ob die Adresse erreichbar ist.")),
+      mons.length ? el("div", { class: "mon-list", style: "margin-top:14px" }, ...rows) : el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine Dienste überwacht."));
   }
 
   // ---------------------------------------------------------------- Zwei-Faktor (TOTP)

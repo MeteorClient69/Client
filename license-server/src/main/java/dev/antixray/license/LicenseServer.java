@@ -10,8 +10,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -58,6 +63,9 @@ public final class LicenseServer {
     private final Map<String, int[]> loginFails = new ConcurrentHashMap<>();
     private final Map<String, Long> loginLockedUntil = new ConcurrentHashMap<>();
     private final AdminBridge admin = new AdminBridge();
+    private final ScheduledExecutorService monitorExec = Executors.newSingleThreadScheduledExecutor();
+    private final HttpClient monitorHttp = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
 
     public static void main(String[] args) throws Exception {
         System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tT] %4$s: %5$s%6$s%n");
@@ -145,6 +153,9 @@ public final class LicenseServer {
             sessions.values().removeIf(exp -> exp < now);
             loginLockedUntil.values().removeIf(t -> t < now);
         }, 5, 5, TimeUnit.SECONDS);
+        monitorExec.scheduleWithFixedDelay(() -> {
+            try { checkMonitors(); } catch (RuntimeException e) { LOG.warning("Monitor-Check fehlgeschlagen: " + e); }
+        }, 8, 60, TimeUnit.SECONDS);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> store.flush(true)));
 
         LOG.info("Lizenz-Server läuft auf Port " + port + ". Panel: http://localhost:" + port + "/");
@@ -459,6 +470,9 @@ public final class LicenseServer {
                     if (req.containsKey("theme")) {
                         store.theme = cut(Json.str(req, "theme", ""), 400);
                     }
+                    if (req.containsKey("appData")) {
+                        store.appData = cut(Json.str(req, "appData", ""), 300_000);
+                    }
                     store.markDirty(true);
                 }
                 json(ex, 200, state(ex));
@@ -466,6 +480,7 @@ public final class LicenseServer {
             case "keys" -> handleKeys(ex, parts, method);
             case "servers" -> handleServers(ex, parts, method);
             case "categories" -> handleCategories(ex, parts, method);
+            case "monitors" -> handleMonitors(ex, parts, method);
             case "2fa" -> handle2fa(ex, parts, method);
             case "download" -> handleDownload(ex);
             default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
@@ -588,6 +603,82 @@ public final class LicenseServer {
         synchronized (store) { b = store.brandName; }
         b = b == null ? "" : b.replaceAll("[:?#]", " ").trim();
         return b.isEmpty() ? "Niko Web Panel" : b;
+    }
+
+    private void handleMonitors(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        if (parts.length == 1) {
+            Map<String, Object> req = Json.parseObject(body(ex, 2048));
+            String name = cut(Json.str(req, "name", "").trim(), 60);
+            String url = cleanCatUrl(Json.str(req, "url", ""));
+            if (url.isEmpty()) throw new IllegalArgumentException("URL fehlt (http:// oder https://)");
+            synchronized (store) {
+                if (store.monitors.size() >= 50) throw new IllegalArgumentException("Zu viele Monitore");
+                Store.Monitor mo = new Store.Monitor();
+                mo.id = "m" + Store.randomToken(6);
+                mo.name = name.isEmpty() ? url : name;
+                mo.url = url;
+                store.monitors.add(mo);
+                store.markDirty(true);
+            }
+            checkMonitorsSoon();
+            json(ex, 200, state(ex));
+            return;
+        }
+        String id = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        String action = parts.length > 2 ? parts[2] : "";
+        synchronized (store) {
+            Store.Monitor mo = null;
+            for (Store.Monitor x : store.monitors) if (x.id.equals(id)) { mo = x; break; }
+            if (mo == null) throw new IllegalArgumentException("Monitor nicht gefunden");
+            if (action.equals("delete")) store.monitors.remove(mo);
+            else throw new IllegalArgumentException("Unbekannte Aktion");
+            store.markDirty(true);
+        }
+        json(ex, 200, state(ex));
+    }
+
+    private void checkMonitorsSoon() {
+        monitorExec.schedule(this::checkMonitors, 300, TimeUnit.MILLISECONDS);
+    }
+
+    private void checkMonitors() {
+        List<Store.Monitor> list;
+        synchronized (store) { list = new ArrayList<>(store.monitors); }
+        boolean changed = false;
+        for (Store.Monitor mo : list) {
+            String status; long ms;
+            long t0 = System.currentTimeMillis();
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create(mo.url))
+                        .timeout(Duration.ofSeconds(10)).method("HEAD", HttpRequest.BodyPublishers.noBody())
+                        .header("User-Agent", "NikoPanel-Monitor").build();
+                HttpResponse<Void> res = monitorHttp.send(req, HttpResponse.BodyHandlers.discarding());
+                ms = System.currentTimeMillis() - t0;
+                status = res.statusCode() < 500 ? "up" : "down";
+            } catch (Exception e) {
+                // HEAD nicht unterstützt? Dann GET versuchen.
+                try {
+                    HttpRequest req = HttpRequest.newBuilder(URI.create(mo.url))
+                            .timeout(Duration.ofSeconds(10)).GET().header("User-Agent", "NikoPanel-Monitor").build();
+                    HttpResponse<Void> res = monitorHttp.send(req, HttpResponse.BodyHandlers.discarding());
+                    ms = System.currentTimeMillis() - t0;
+                    status = res.statusCode() < 500 ? "up" : "down";
+                } catch (Exception e2) {
+                    ms = -1; status = "down";
+                }
+            }
+            synchronized (store) {
+                for (Store.Monitor cur : store.monitors) {
+                    if (cur.id.equals(mo.id)) {
+                        if (!status.equals(cur.status)) changed = true;
+                        cur.status = status; cur.ms = ms; cur.checkedAt = System.currentTimeMillis();
+                        break;
+                    }
+                }
+            }
+        }
+        if (changed) store.markDirty(false);
     }
 
     private static String cleanCatUrl(String u) {
@@ -754,9 +845,13 @@ public final class LicenseServer {
             settings.put("brandName", store.brandName);
             settings.put("theme", store.theme);
             settings.put("twoFactor", store.totpEnabled);
+            settings.put("appData", store.appData);
             List<Object> cats = new ArrayList<>();
             for (Store.Category c : store.categories) cats.add(c.toJson());
             m.put("categories", cats);
+            List<Object> mons = new ArrayList<>();
+            for (Store.Monitor mo : store.monitors) mons.add(mo.toJson());
+            m.put("monitors", mons);
             m.put("now", now);
             m.put("settings", settings);
             m.put("stats", Map.of("keys", store.keys.size(), "serversOnline", online, "players", players));
