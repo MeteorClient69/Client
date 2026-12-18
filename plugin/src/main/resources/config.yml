@@ -42,8 +42,11 @@ ore-finder:
   radius: 48
   # Wie lange die Fundstellen mit Partikeln markiert bleiben (Sekunden).
   highlight-seconds: 20
-  # Obergrenze der markierten Fundstellen pro Suche.
+  # Obergrenze der gefundenen Fundstellen pro Suche.
   max-results: 300
+  # Wie viele der nächsten Fundstellen gleichzeitig einen leuchtenden Umriss
+  # bekommen (durch Wände sichtbar). Höher = mehr Umrisse, aber etwas mehr Last.
+  marker-limit: 140
   # Freigeschaltete Spieler beim Freischalten per Chat auf /erze hinweisen.
   notify-on-bypass: true
 
