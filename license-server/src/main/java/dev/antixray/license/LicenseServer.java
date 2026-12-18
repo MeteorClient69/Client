@@ -577,7 +577,7 @@ public final class LicenseServer {
         String b;
         synchronized (store) { b = store.brandName; }
         b = b == null ? "" : b.replaceAll("[:?#]", " ").trim();
-        return b.isEmpty() ? "Nikos Panel" : b;
+        return b.isEmpty() ? "Niko Web Panel" : b;
     }
 
     private void handleCategories(HttpExchange ex, String[] parts, String method) throws IOException {
