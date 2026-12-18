@@ -206,8 +206,12 @@ final class ChessService {
             Sonst gilt: Das Eckfeld rechts unten aus Sicht des Spielers, der unten sitzt, ist hell.
             Wenn die schwarzen Figuren unten stehen, drehe die Stellung so, dass sie aus Sicht von Weiss stimmt.
 
+            Gib zusätzlich an, wo im Bild die Seite von Weiss (Reihe 1) liegt: "unten", "oben", "links" oder "rechts".
+
+            Ist kein Schachbrett zu sehen, antworte mit {"board": false}.
+
             Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
-            {"ranks": ["rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR"], "confidence": "hoch|mittel|tief", "note": "kurzer Hinweis auf Deutsch, falls etwas unsicher ist, sonst leer"}
+            {"board": true, "ranks": ["rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR"], "white_side": "unten", "confidence": "hoch|mittel|tief", "note": "kurzer Hinweis auf Deutsch, falls etwas unsicher ist, sonst leer"}
             """;
 
     Map<String, Object> recognize(String mediaType, String base64) throws IOException, InterruptedException {
@@ -245,6 +249,7 @@ final class ChessService {
         int a = text.indexOf("{"), b = text.lastIndexOf("}");
         if (a < 0 || b < a) throw new IOException("Die Erkennung hat keine Stellung geliefert");
         Map<String, Object> res = Json.parseObject(text.substring(a, b + 1));
+        if (Boolean.FALSE.equals(res.get("board"))) throw new IOException("Kein Schachbrett erkannt");
         Object ranks = res.get("ranks");
         if (!(ranks instanceof List<?> rl) || rl.size() != 8) throw new IOException("Es wurden nicht 8 Reihen erkannt");
 
@@ -264,6 +269,8 @@ final class ChessService {
         out.put("placement", placement.toString());
         out.put("confidence", Json.str(res, "confidence", ""));
         out.put("note", Json.str(res, "note", ""));
+        String side = Json.str(res, "white_side", "unten");
+        out.put("whiteSide", side.matches("unten|oben|links|rechts") ? side : "unten");
         return out;
     }
 }

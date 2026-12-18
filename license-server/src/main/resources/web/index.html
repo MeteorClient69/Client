@@ -563,6 +563,24 @@
   .cz-cambar { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-around; }
   .cz-shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.45); background-clip: padding-box; cursor: pointer; }
   .cz-shutter:active { transform: scale(.93); }
+  .cz-guide.scanning { animation: czscan 1s ease-in-out infinite; }
+  @keyframes czscan { 50% { border-color: #fff; } }
+  .cz-ar { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .cz-ar rect.from { fill: rgba(82,221,150,.28); stroke: #52dd96; stroke-width: .05; }
+  .cz-ar rect.to { fill: rgba(82,221,150,.45); stroke: #fff; stroke-width: .06; animation: czpulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes czpulse { 50% { transform: scale(.86); opacity: .7; } }
+  .cz-ar line.arrow { stroke: #52dd96; stroke-width: .22; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+    animation: czdraw .55s ease-out forwards; filter: drop-shadow(0 0 .08px #000); }
+  @keyframes czdraw { to { stroke-dashoffset: 0; } }
+  .cz-livecard { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(18px, env(safe-area-inset-top)) + 30px);
+    background: rgba(11,13,17,.82); border: 1px solid var(--accent-line); border-radius: 14px; padding: 10px 16px; color: #fff; text-align: center;
+    max-width: 88vw; backdrop-filter: blur(6px); font-size: 13.5px; }
+  .cz-livemove { font-size: 30px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+  .cz-livemeta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .cz-livectl { position: absolute; left: 12px; right: 12px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 64px);
+    background: rgba(11,13,17,.82); border-radius: 14px; padding: 10px; backdrop-filter: blur(6px); }
+  .cz-livectl .seg { display: flex; }
+  @media (prefers-reduced-motion: reduce) { .cz-ar line.arrow { animation: none; stroke-dashoffset: 0; } .cz-ar rect.to, .cz-guide.scanning { animation: none; } }
   .cz-camx { width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.3); font-size: 18px; cursor: pointer; }
   .cz-pal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
   .cz-pal button { aspect-ratio: 1; padding: 3px; border-radius: var(--radius-sm); background: var(--panel2); border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -2066,7 +2084,8 @@
         <div>
           <section class="card card-body">
             <div class="cz-photo">
-              <button class="btn primary" type="button" id="cz-cambtn">📷 Kamera</button>
+              <button class="btn primary" type="button" id="cz-livebtn">🎯 Live</button>
+              <button class="btn" type="button" id="cz-cambtn">📷 Foto</button>
               <label class="btn" for="cz-gal">🖼️ Galerie</label>
               <input id="cz-cam" type="file" accept="image/*" capture="environment">
               <input id="cz-gal" type="file" accept="image/*">
@@ -2098,8 +2117,18 @@
           </section>
           <div class="cz-camov hidden" id="cz-camov" role="dialog" aria-label="Kamera">
             <video id="cz-video" playsinline muted autoplay></video>
-            <div class="cz-guide" id="cz-guide"></div>
-            <div class="cz-camhint">Brett genau in den Rahmen halten</div>
+            <div class="cz-guide" id="cz-guide">
+              <svg class="cz-ar" id="cz-ar" viewBox="0 0 8 8" aria-hidden="true"></svg>
+            </div>
+            <div class="cz-camhint" id="cz-camhint">Brett genau in den Rahmen halten</div>
+            <div class="cz-livecard hidden" id="cz-livecard" aria-live="polite"></div>
+            <div class="cz-livectl hidden" id="cz-livectl">
+              <div class="seg cz-levels" id="cz-livelv"></div>
+              <div class="cz-row" style="margin-top:8px">
+                <button type="button" class="btn small" id="cz-liveturn">Weiss am Zug</button>
+                <button type="button" class="btn small" id="cz-rescan">↻ Neu scannen</button>
+              </div>
+            </div>
             <div class="cz-cambar">
               <button type="button" class="cz-camx" id="cz-camclose" aria-label="Schliessen">✕</button>
               <button type="button" class="cz-shutter" id="cz-shoot" aria-label="Foto aufnehmen"></button>
@@ -2113,11 +2142,7 @@
     const lv = czq("cz-levels");
     CZ_LEVELS.forEach(L => {
       const b = el("button", { type: "button", style: "flex:1", "data-lv": L.id }, L.name);
-      b.addEventListener("click", () => {
-        cz.level = L.id; try { localStorage.setItem("cz_level", L.id); } catch (_) {}
-        lv.querySelectorAll("button").forEach(x => x.classList.toggle("on-active", x === b));
-        if (cz.lines.length) czShow(); else czAnalyze();
-      });
+      b.addEventListener("click", () => { czSetLevel(L.id); if (cz.lines.length) czShow(); else czAnalyze(); });
       if (L.id === cz.level) b.classList.add("on-active");
       lv.append(b);
     });
@@ -2128,7 +2153,16 @@
       b.addEventListener("click", () => { cz.sel = p; pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); });
       pal.append(b);
     });
-    czq("cz-cambtn").addEventListener("click", czOpenCam);
+    czq("cz-cambtn").addEventListener("click", () => czOpenCam(false));
+    czq("cz-livebtn").addEventListener("click", () => czOpenCam(true));
+    czq("cz-rescan").addEventListener("click", () => { cz.live.paused = false; czLiveScan(); });
+    czq("cz-liveturn").addEventListener("click", () => { cz.turn = cz.turn === "w" ? "b" : "w"; czRender(); czLiveAnalyze(); });
+    const llv = czq("cz-livelv");
+    CZ_LEVELS.forEach(L => {
+      const b = el("button", { type: "button", style: "flex:1", "data-lv": L.id }, L.name);
+      b.addEventListener("click", () => { czSetLevel(L.id); if (cz.lines.length) czLiveShow(); });
+      llv.append(b);
+    });
     czq("cz-camclose").addEventListener("click", czCloseCam);
     czq("cz-shoot").addEventListener("click", czShoot);
     ["cz-cam", "cz-gal"].forEach(id => czq(id).addEventListener("change", e => { const f = e.target.files[0]; if (f) czRecognize(f); e.target.value = ""; }));
@@ -2229,6 +2263,7 @@
     const v = l.scoreType === "mate" ? (l.score > 0 ? 100000 - l.score * 100 : -100000 - l.score * 100) : l.score;
     return cz.turn === "w" ? v : -v;
   }
+  function czLossTxt(l) { const x = czLoss(l); return x > 5000 ? "verpasst ein Matt" : (x / 100).toFixed(2) + " schlechter als bester"; }
   function czLoss(l) { return Math.max(0, czCp(cz.lines[0]) - czCp(l)); }
   function czLabel(l, i) {
     if (i === 0) return "Bester";
@@ -2278,7 +2313,7 @@
     cz.pick = pick.idx;
     cz.hl = [uci.slice(0, 2), uci.slice(2, 4)];
     czEval(cz.lines[0]); czRender();
-    const lossTxt = pick.idx === 0 ? "" : " · " + (czLoss(line) / 100).toFixed(2) + " schlechter als bester";
+    const lossTxt = pick.idx === 0 ? "" : " · " + czLossTxt(line);
     box.replaceChildren(
       el("div", { class: "hint", style: "margin-top:12px" }, ({ "Bester": "Bester", "Sehr gut": "Sehr guter", "Gut": "Guter", "Solide": "Solider", "Schwach": "Schwacher" })[czLabel(line, pick.idx)] + " Zug für " + (cz.turn === "w" ? "Weiss" : "Schwarz")),
       el("div", { class: "cz-best" }, cz.san[pick.idx][0], el("small", {}, czEvalText(line) + lossTxt)),
@@ -2317,7 +2352,12 @@
   }
 
   // Live-Kamera direkt im Panel
-  async function czOpenCam() {
+  function czSetLevel(id) {
+    cz.level = id; try { localStorage.setItem("cz_level", id); } catch (_) {}
+    document.querySelectorAll(".cz-levels button").forEach(x => x.classList.toggle("on-active", x.dataset.lv === id));
+  }
+
+  async function czOpenCam(live) {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { czq("cz-cam").click(); return; }
     try {
       cz.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
@@ -2329,30 +2369,146 @@
     czq("cz-camov").classList.remove("hidden");
     document.body.style.overflow = "hidden";
     try { await v.play(); } catch (_) {}
+    czq("cz-shoot").classList.toggle("hidden", !!live);
+    czq("cz-livectl").classList.toggle("hidden", !live);
+    czq("cz-livecard").classList.toggle("hidden", !live);
+    czq("cz-ar").innerHTML = "";
+    czSetLevel(cz.level);
+    if (live) czLiveStart();
+    else czq("cz-camhint").textContent = "Brett genau in den Rahmen halten";
   }
   function czCloseCam() {
+    czLiveStop();
     if (cz.stream) cz.stream.getTracks().forEach(t => t.stop());
     cz.stream = null;
     czq("cz-video").srcObject = null;
     czq("cz-camov").classList.add("hidden");
     document.body.style.overflow = "";
   }
-  function czShoot() {
+  // Ausschnitt im Rahmen aus dem Video holen (pad = Rand rundherum, als Anteil der Rahmengrösse)
+  function czGrab(size, padFrac) {
     const v = czq("cz-video"), g = czq("cz-guide");
-    if (!v.videoWidth) return;
+    if (!v.videoWidth) return null;
     const vr = v.getBoundingClientRect(), gr = g.getBoundingClientRect();
-    // Video ist mit object-fit: cover skaliert: Rahmen auf Videopixel umrechnen (mit etwas Rand)
     const sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
     const offX = (vr.width - v.videoWidth * sc) / 2, offY = (vr.height - v.videoHeight * sc) / 2;
-    const pad = gr.width * 0.06;
+    const pad = gr.width * padFrac;
     let sx = (gr.left - vr.left - pad - offX) / sc, sy = (gr.top - vr.top - pad - offY) / sc, ss = (gr.width + 2 * pad) / sc;
     sx = Math.max(0, sx); sy = Math.max(0, sy); ss = Math.min(ss, v.videoWidth - sx, v.videoHeight - sy);
     const c = document.createElement("canvas");
-    c.width = c.height = Math.min(1400, Math.round(ss));
-    c.getContext("2d").drawImage(v, sx, sy, ss, ss, 0, 0, c.width, c.height);
+    c.width = c.height = size || Math.min(1400, Math.round(ss));
+    c.getContext("2d", { willReadFrequently: !!size }).drawImage(v, sx, sy, ss, ss, 0, 0, c.width, c.height);
+    return c;
+  }
+  function czShoot() {
+    const c = czGrab(0, 0.06); if (!c) return;
     const data = c.toDataURL("image/jpeg", 0.9).split(",")[1];
     czCloseCam();
     czRecognize(data);
+  }
+
+  // ---------------- Live-Modus: scannt automatisch, sobald das Brett ruhig ist und sich verändert hat
+  cz.live = { on: false, timer: null, busy: false, paused: false, last: null, prev: null, stableSince: 0, lastScanAt: 0, side: "unten", prevPos: null };
+  function czLiveStart() {
+    Object.assign(cz.live, { on: true, busy: false, paused: false, last: null, prev: null, stableSince: 0, lastScanAt: 0, prevPos: null });
+    cz.lines = []; czLiveCard("Halte das Handy ruhig über das Brett, möglichst gerade von oben.");
+    czq("cz-camhint").textContent = "Brettkanten an den grünen Rahmen anlegen";
+    czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+    clearInterval(cz.live.timer);
+    cz.live.timer = setInterval(czLiveTick, 350);
+  }
+  function czLiveStop() { cz.live.on = false; clearInterval(cz.live.timer); cz.live.timer = null; }
+  function czSample() {
+    const c = czGrab(24, 0); if (!c) return null;
+    const d = c.getContext("2d").getImageData(0, 0, 24, 24).data, out = new Float32Array(576);
+    for (let i = 0; i < 576; i++) out[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+    return out;
+  }
+  const czDiff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+  function czLiveTick() {
+    const L = cz.live; if (!L.on || L.busy || L.paused) return;
+    const cur = czSample(); if (!cur) return;
+    const now = Date.now();
+    if (L.prev && czDiff(cur, L.prev) < 5) { if (!L.stableSince) L.stableSince = now; } else L.stableSince = 0;
+    L.prev = cur;
+    const changed = !L.last || czDiff(cur, L.last) > 9;
+    if (changed && L.stableSince && now - L.stableSince > 700 && now - L.lastScanAt > 3000) czLiveScan();
+    else if (changed && !L.stableSince && cz.lines.length) czq("cz-camhint").textContent = "Änderung erkannt, halte still…";
+  }
+  function czLiveCard(html) { czq("cz-livecard").innerHTML = html; }
+
+  async function czLiveScan() {
+    const L = cz.live; if (L.busy) return;
+    const c = czGrab(0, 0.06); if (!c) return;
+    L.busy = true; L.lastScanAt = Date.now(); L.last = czSample();
+    czq("cz-camhint").textContent = "Scanne Brett…";
+    czq("cz-guide").classList.add("scanning");
+    try {
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image: c.toDataURL("image/jpeg", 0.88).split(",")[1] });
+      const newPos = czParse(d.placement);
+      // Wer hat gezogen? Farbe der Figuren, die auf ein neues Feld gekommen sind
+      if (L.prevPos) {
+        const movers = new Set();
+        for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+          const p = newPos[r][f];
+          if (p && L.prevPos[r][f] !== p) movers.add(p === p.toUpperCase() ? "w" : "b");
+        }
+        if (movers.size === 1) cz.turn = movers.has("w") ? "b" : "w";
+      }
+      L.prevPos = newPos; L.side = d.whiteSide || "unten";
+      cz.pos = newPos; cz.ep = "-"; czStale(); czRender();
+      czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+      await czLiveAnalyze();
+    } catch (e) {
+      czq("cz-ar").innerHTML = "";
+      czLiveCard('<span style="color:var(--danger)">' + (e.message || "Fehler") + "</span>");
+      czq("cz-camhint").textContent = "Tippe auf „Neu scannen“";
+      L.paused = /nicht eingerichtet|anmelden/i.test(e.message || "");
+    } finally {
+      L.busy = false; czq("cz-guide").classList.remove("scanning");
+    }
+  }
+
+  async function czLiveAnalyze() {
+    const fen = czFen();
+    czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+    czq("cz-camhint").textContent = "Stockfish rechnet…";
+    try {
+      const d = await api("/api/admin/chess/analyze", { fen, millis: 1200, lines: 8 });
+      if (!d.lines || !d.lines.length) { cz.lines = []; czq("cz-ar").innerHTML = ""; czLiveCard("Keine Züge möglich: Matt oder Patt."); return; }
+      cz.lines = d.lines; cz.fen = fen; cz.san = d.lines.map(l => czSan(fen, l.pv));
+      czLiveShow();
+    } catch (e) {
+      cz.lines = []; czq("cz-ar").innerHTML = "";
+      czLiveCard('<span style="color:var(--warn)">' + e.message + "</span><br>Prüfe, wer am Zug ist, oder scanne neu.");
+    }
+    czq("cz-camhint").textContent = "Live: ziehe, dann scannt es automatisch neu";
+  }
+
+  // Brettfeld (Zeile 0 = Reihe 8, Spalte 0 = a) auf Position im Kamerarahmen umrechnen, je nach Lage von Weiss
+  function czView(r, f) {
+    switch (cz.live.side) {
+      case "oben": return [7 - f + .5, 7 - r + .5];
+      case "links": return [7 - r + .5, f + .5];
+      case "rechts": return [r + .5, 7 - f + .5];
+      default: return [f + .5, r + .5];
+    }
+  }
+
+  function czLiveShow() {
+    const pick = czPickLine(), line = cz.lines[pick.idx], uci = line.pv[0];
+    cz.pick = pick.idx; cz.hl = [uci.slice(0, 2), uci.slice(2, 4)]; czEval(cz.lines[0]); czRender();
+    const [r1, f1] = czIdx(uci.slice(0, 2)), [r2, f2] = czIdx(uci.slice(2, 4));
+    const [x1, y1] = czView(r1, f1), [x2, y2] = czView(r2, f2);
+    const len = Math.hypot(x2 - x1, y2 - y1), k = (len - .3) / len, ex = x1 + (x2 - x1) * k, ey = y1 + (y2 - y1) * k;
+    const sq = (x, y, cls) => '<rect class="' + cls + '" x="' + (x - .5) + '" y="' + (y - .5) + '" width="1" height="1" rx=".12"/>';
+    czq("cz-ar").innerHTML =
+      '<defs><marker id="cz-arh" markerWidth="3.2" markerHeight="3.2" refX="1.6" refY="1.6" orient="auto"><path d="M0,0 L3.2,1.6 L0,3.2 z" fill="#52dd96"/></marker></defs>'
+      + sq(x1, y1, "from") + sq(x2, y2, "to")
+      + '<line class="arrow" x1="' + x1 + '" y1="' + y1 + '" x2="' + ex + '" y2="' + ey + '" pathLength="1" marker-end="url(#cz-arh)"/>';
+    const lossTxt = pick.idx === 0 ? "" : ' · <span class="muted">' + czLossTxt(line) + "</span>";
+    czLiveCard('<div class="cz-livemove">' + cz.san[pick.idx][0] + '</div><div class="cz-livemeta">'
+      + czLabel(line, pick.idx) + " · " + czEvalText(line) + lossTxt + "</div>");
   }
 
   async function czRecognize(file) {
