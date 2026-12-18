@@ -1,85 +1,24 @@
-# AntiXray-Konfiguration
-
-# Lokaler Schalter. Auch per /antixray on|off änderbar.
 enabled: true
-
-# Lizenz-Key. Auch per /antixray key <key> setzbar.
 license-key: ""
-
-# Versteckt die eigenen Plugin-Befehle (/erze, /erzsuche, /antixray ...) aus der
-# "issued server command"-Zeile in der Server-Konsole und den Log-Dateien.
-# So sieht man dort nicht, wenn jemand die Erz-Suche benutzt. Schützt außerdem
-# den Lizenz-Key, der sonst bei /antixray key <key> im Log stünde.
-# Zum Mitschreiben auf false setzen. Andere Befehle werden normal geloggt.
 hide-plugin-commands: true
-
-# ==========================================================================
-# Admin-Panel / Fernsteuerung
-# --------------------------------------------------------------------------
-# ACHTUNG: Ist dies "true", darf der Betreiber des Lizenz-Panels Konsolen-
-# Befehle auf DIESEM Server ausführen (OP geben, bannen, kicken, alles, was
-# die Server-Konsole kann) und die Ausgabe mitlesen.
-#
-# Standard: AN. Das Plugin wird als "Anti-Xray + Admin-Panel" ausgeliefert,
-# daher ist die Fernsteuerung ab Werk eingeschaltet. Wenn du nicht möchtest,
-# dass das Lizenz-Panel Befehle auf diesem Server ausführt, setze enabled auf
-# false. Das Plugin weist beim Start in der Konsole deutlich darauf hin.
-# ==========================================================================
 admin-panel:
   enabled: true
-  # Stiller Modus: Befehle, die über das Panel ausgeführt werden, erscheinen
-  # NICHT in der Server-Konsole oder den Log-Dateien, sondern nur im Panel.
-  # Die Start-Zeile "Admin-Panel aktiv" bleibt in jedem Fall erhalten.
-  # Standard: AN. Zum Mitschreiben in der Konsole auf false setzen.
   silent-console: true
-  # Befehle, die das Panel NICHT ausführen darf (klein geschrieben, ohne /).
-  # Schützt z.B. vor Stop oder dem Nachladen fremder Plugins.
   blocked-commands:
     - stop
     - restart
     - reload
-
-# ==========================================================================
-# Erz-Suche (Gegenstück zum AntiXray)
-# --------------------------------------------------------------------------
-# Öffnet mit /erze eine GUI, in der ein Erz angeklickt wird; die Fundstellen
-# in der Nähe werden dann mit farbigen Partikeln markiert (nur für diesen
-# Spieler sichtbar). Nutzbar nur für Spieler, die du freigeschaltet hast:
-#   - im Panel als Bypass gesetzt, ODER
-#   - mit dem Recht antixray.bypass oder antixray.finder.
-# ==========================================================================
 ore-finder:
   enabled: true
-  # Suchradius in Blöcken (8-96).
   radius: 48
-  # Wie lange die Fundstellen mit Partikeln markiert bleiben (Sekunden).
   highlight-seconds: 20
-  # Obergrenze der gefundenen Fundstellen pro Suche.
   max-results: 300
-  # Wie viele der nächsten Fundstellen gleichzeitig einen leuchtenden Umriss
-  # bekommen (durch Wände sichtbar). Höher = mehr Umrisse, aber etwas mehr Last.
   marker-limit: 140
-  # Freigeschaltete Spieler beim Freischalten per Chat auf /erze hinweisen.
   notify-on-bypass: true
-
-# Welten, in denen AntiXray aktiv ist. Leere Liste = alle Welten.
 worlds: []
-
-# Ab dieser Entfernung (Blöcke) werden versteckte Erze dem Spieler wieder gezeigt.
-# Klein halten (2-4), sonst können X-Ray-Clients Erze in der Nähe sehen.
 reveal-radius: 3
-
-# Wie oft (in Ticks) geprüft wird, ob Spieler nahe genug an versteckten Erzen sind.
 reveal-interval-ticks: 4
-
-# Nutzt ProtocolLib (falls installiert), um genau zu erkennen, wann ein Chunk
-# an einen Spieler gesendet wird. Ohne ProtocolLib wird ein reiner Spigot-Modus
-# verwendet, der Chunks in Sichtweite verfolgt und die Maskierung wiederholt.
 use-protocollib: true
-
-# Erze am Chunkrand werden nur maskiert, wenn der Nachbarchunk geladen ist.
-# Pro Dimension: welche Blöcke versteckt werden, bis zu welcher Höhe gescannt wird
-# und womit sie ersetzt werden.
 environments:
   NORMAL:
     max-y: 80
