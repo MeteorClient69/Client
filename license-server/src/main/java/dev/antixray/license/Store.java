@@ -169,6 +169,7 @@ final class Store {
     String theme = "";
     String totpSecret = "";
     boolean totpEnabled = false;
+    String appData = "";
     final List<Category> categories = new ArrayList<>();
     final Map<String, LicenseKey> keys = new LinkedHashMap<>();
     final Map<String, ServerInfo> servers = new LinkedHashMap<>();

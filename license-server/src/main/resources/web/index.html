@@ -1633,6 +1633,14 @@
   }
 
   let loginMode = "pw";
+  // Wenn 2FA aktiv ist, Login direkt im Nur-Code-Modus starten (Passwort nur als Rückfall).
+  (async () => {
+    try {
+      const r = await fetch("/api/login-info");
+      const d = await r.json();
+      if (d && d.twoFactor) { const cb = document.querySelector('#login-mode button[data-mode="code"]'); if (cb) cb.click(); }
+    } catch (_) {}
+  })();
   document.querySelectorAll("#login-mode button").forEach(b => b.addEventListener("click", () => {
     loginMode = b.dataset.mode;
     document.querySelectorAll("#login-mode button").forEach(x => x.classList.toggle("active", x === b));

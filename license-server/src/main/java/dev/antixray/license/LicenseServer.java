@@ -178,6 +178,9 @@ public final class LicenseServer {
                 admin.handleResult(ex);
             } else if (path.equals("/api/login") && method.equals("POST")) {
                 handleLogin(ex);
+            } else if (path.equals("/api/login-info") && method.equals("GET")) {
+                boolean tf; synchronized (store) { tf = store.totpEnabled; }
+                json(ex, 200, Map.of("twoFactor", tf));
             } else if (path.startsWith("/api/admin/")) {
                 if (!authorized(ex)) {
                     json(ex, 401, Map.of("error", "Nicht angemeldet"));
