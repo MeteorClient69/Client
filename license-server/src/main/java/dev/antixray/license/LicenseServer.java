@@ -107,6 +107,27 @@ public final class LicenseServer {
         }
     }
 
+    // Item-Icons (Minecraft-Texturen) als statische Dateien, nach Bedarf geladen und zwischengespeichert.
+    private final java.util.Map<String, byte[]> iconCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final byte[] NO_ICON = new byte[0];
+
+    private void serveItem(HttpExchange ex, String name) throws IOException {
+        if (!name.matches("[a-z0-9_]{1,64}\\.png")) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        byte[] data = iconCache.computeIfAbsent(name, n -> {
+            try { return resource("/web/items/" + n); } catch (IOException e) { return NO_ICON; }
+        });
+        if (data == NO_ICON) {
+            ex.getResponseHeaders().set("Content-Type", "image/png");
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        ex.getResponseHeaders().set("Cache-Control", "public, max-age=604800, immutable");
+        send(ex, 200, "image/png", data);
+    }
+
     void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 64);
         server.createContext("/", this::handle);
@@ -143,6 +164,8 @@ public final class LicenseServer {
                 send(ex, 200, "text/html; charset=utf-8", panelHtml);
             } else if (path.equals("/health") || path.equals("/healthz")) {
                 send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
+            } else if (path.startsWith("/items/") && (method.equals("GET") || method.equals("HEAD"))) {
+                serveItem(ex, path.substring("/items/".length()));
             } else if (path.equals("/api/check") && method.equals("POST")) {
                 handleCheck(ex);
             } else if (path.equals("/api/wait") && method.equals("POST")) {
