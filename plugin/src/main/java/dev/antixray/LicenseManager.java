@@ -161,14 +161,102 @@ final class LicenseManager {
         liveThread = new Thread(this::liveLoop, "AntiXray-Live");
         liveThread.setDaemon(true);
         liveThread.start();
+
+        startTelemetry();
     }
 
     void stop() {
         if (task != null) task.cancel();
         task = null;
+        if (telemetryTask != null) telemetryTask.cancel();
+        telemetryTask = null;
         running = false;
         if (liveThread != null) liveThread.interrupt();
         liveThread = null;
+    }
+
+    // ================================================================== Live-Karte
+    private BukkitTask telemetryTask;
+
+    /** Schickt regelmäßig die Spielerpositionen ans Panel (nur wenn Admin-Panel + Live-Karte an). */
+    private void startTelemetry() {
+        if (telemetryTask != null) telemetryTask.cancel();
+        telemetryTask = null;
+        if (baseUrl.isEmpty()) return;
+        if (!plugin.getConfig().getBoolean("admin-panel.enabled", true)) return;
+        if (!plugin.getConfig().getBoolean("live-map.enabled", true)) return;
+        int sec = (int) Math.max(1, Math.min(30, plugin.getConfig().getInt("live-map.interval-seconds", 3)));
+        long ticks = sec * 20L;
+        telemetryTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            String key = plugin.getConfig().getString("license-key", "").trim();
+            if (key.isEmpty()) return;
+            String body = telemetryJson(key); // auf dem Haupt-Thread (liest Bukkit-Daten)
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> sendTelemetry(body));
+        }, ticks, ticks);
+    }
+
+    /** Erneut nach Config-Änderung (reload). */
+    void refreshTelemetry() {
+        if (running) startTelemetry();
+    }
+
+    private String telemetryJson(String key) {
+        StringBuilder b = new StringBuilder("{\"key\":").append(q(key))
+                .append(",\"serverId\":").append(q(serverId))
+                .append(",\"players\":[");
+        boolean first = true;
+        int n = 0;
+        for (var p : Bukkit.getOnlinePlayers()) {
+            if (n++ >= 200) break;
+            var loc = p.getLocation();
+            String world = switch (p.getWorld().getEnvironment()) {
+                case NETHER -> "NETHER";
+                case THE_END -> "THE_END";
+                default -> "NORMAL";
+            };
+            double max = 20;
+            try {
+                var a = p.getAttribute(org.bukkit.attribute.Attribute.valueOf("GENERIC_MAX_HEALTH"));
+                if (a != null) max = a.getValue();
+            } catch (Throwable t1) {
+                try {
+                    var a = p.getAttribute(org.bukkit.attribute.Attribute.valueOf("MAX_HEALTH"));
+                    if (a != null) max = a.getValue();
+                } catch (Throwable ignored) {}
+            }
+            int ping = 0;
+            try { ping = p.getPing(); } catch (Throwable ignored) {}
+            if (!first) b.append(',');
+            first = false;
+            b.append("{\"name\":").append(q(p.getName()))
+                    .append(",\"world\":").append(q(world))
+                    .append(",\"x\":").append(loc.getBlockX())
+                    .append(",\"y\":").append(loc.getBlockY())
+                    .append(",\"z\":").append(loc.getBlockZ())
+                    .append(",\"health\":").append((int) Math.round(p.getHealth()))
+                    .append(",\"maxHealth\":").append((int) Math.round(max))
+                    .append(",\"ping\":").append(ping)
+                    .append(",\"gm\":").append(q(p.getGameMode().name()))
+                    .append(",\"op\":").append(p.isOp())
+                    .append('}');
+        }
+        return b.append("]}").toString();
+    }
+
+    private void sendTelemetry(String body) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/api/telemetry"))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "AntiXray")
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .build();
+            http.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | RuntimeException e) {
+            // Live-Karte ist unkritisch: Fehler still ignorieren
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**

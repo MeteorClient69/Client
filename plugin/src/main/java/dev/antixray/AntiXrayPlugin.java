@@ -217,6 +217,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
                 settings = Settings.load(getConfig(), getLogger());
                 updateActive();
                 license.checkNow();
+                license.refreshTelemetry();
                 sender.sendMessage(ChatColor.GREEN + "AntiXray neu geladen.");
             }
             case "on", "off" -> {

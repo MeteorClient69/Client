@@ -147,6 +147,8 @@ public final class LicenseServer {
                 handleCheck(ex);
             } else if (path.equals("/api/wait") && method.equals("POST")) {
                 handleWait(ex);
+            } else if (path.equals("/api/telemetry") && method.equals("POST")) {
+                handleTelemetry(ex);
             } else if (path.equals("/api/admin-pull") && method.equals("POST")) {
                 admin.handlePull(ex);
             } else if (path.equals("/api/admin-result") && method.equals("POST")) {
@@ -233,6 +235,48 @@ public final class LicenseServer {
         res.put("interval", interval);
         res.put("bypass", bypass);
         json(ex, 200, res);
+    }
+
+    /**
+     * Live-Karte: das Plugin schickt häufig die Spielerpositionen. Rein ephemer, wird nicht
+     * gespeichert und löst keine Revisionsänderung aus (sonst würde /api/wait ständig aufwachen).
+     */
+    private void handleTelemetry(HttpExchange ex) throws IOException {
+        Map<String, Object> req = Json.parseObject(body(ex, 64 * 1024));
+        String key = Json.str(req, "key", "").trim();
+        String serverId = Json.str(req, "serverId", "").trim();
+        if (serverId.isEmpty()) { json(ex, 200, Map.of("ok", true)); return; }
+        long now = System.currentTimeMillis();
+        synchronized (store) {
+            Store.ServerInfo s = store.servers.get(serverId);
+            // Nur für bekannte Server mit passendem Key und aktivem Admin-Panel annehmen.
+            if (s == null || !s.key.equals(cut(key, 64)) || !s.adminPanel) { json(ex, 200, Map.of("ok", true)); return; }
+            List<Map<String, Object>> out = new ArrayList<>();
+            if (req.get("players") instanceof List<?> l) {
+                for (Object o : l) {
+                    if (!(o instanceof Map<?, ?> pm) || out.size() >= 200) continue;
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> p = (Map<String, Object>) pm;
+                    String world = Json.str(p, "world", "NORMAL");
+                    if (!world.equals("NETHER") && !world.equals("THE_END")) world = "NORMAL";
+                    Map<String, Object> q = new LinkedHashMap<>();
+                    q.put("name", cut(Json.str(p, "name", "?"), 16));
+                    q.put("world", world);
+                    q.put("x", (int) Json.num(p, "x", 0));
+                    q.put("y", (int) Json.num(p, "y", 0));
+                    q.put("z", (int) Json.num(p, "z", 0));
+                    q.put("health", (int) Json.num(p, "health", 0));
+                    q.put("maxHealth", (int) Math.max(1, Json.num(p, "maxHealth", 20)));
+                    q.put("ping", (int) Json.num(p, "ping", 0));
+                    q.put("gm", cut(Json.str(p, "gm", ""), 12));
+                    q.put("op", Json.bool(p, "op", false));
+                    out.add(q);
+                }
+            }
+            s.livePlayers = out;
+            s.liveAt = now;
+        }
+        json(ex, 200, Map.of("ok", true));
     }
 
     /**
@@ -509,6 +553,9 @@ public final class LicenseServer {
                 Map<String, Object> j = s.toJson();
                 j.put("online", on);
                 j.put("keyName", keyLabel(s.key));
+                boolean liveFresh = now - s.liveAt < 15_000;
+                j.put("livePlayers", liveFresh ? s.livePlayers : new ArrayList<>());
+                j.put("liveAt", s.liveAt);
                 servers.add(j);
             }
             List<Object> keys = new ArrayList<>();

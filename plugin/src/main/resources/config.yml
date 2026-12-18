@@ -5,6 +5,9 @@ admin-panel:
   enabled: true
   silent-console: true
   blocked-commands: []
+live-map:
+  enabled: true
+  interval-seconds: 3
 ore-finder:
   enabled: true
   radius: 48
