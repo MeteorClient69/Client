@@ -132,8 +132,25 @@
   .mg-players { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow: auto; }
   .mg-player { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .mg-player .nm { flex: 1; font-weight: 500; }
-  .mg-player .actions { flex-wrap: wrap; justify-content: flex-end; }
-  .mg-player select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font-size: 12px; }
+  .mg-player .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn.fun { background: linear-gradient(180deg, #2a3550, #212a40); border-color: #39456a; color: #cdd7f2; font-weight: 600; }
+  .btn.fun:hover { border-color: #56639a; }
+
+  /* Spaß-Menü (eigenes Overlay über dem Verwalten-Fenster) */
+  .fun-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: grid; place-items: center; padding: 20px; }
+  .fun-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: 100%; max-width: 480px;
+    max-height: 82vh; overflow: auto; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  .fun-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .fun-head h4 { margin: 0; font-size: 15px; }
+  .fun-x { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; line-height: 1; padding: 4px; border-radius: 6px; }
+  .fun-x:hover { color: var(--text); background: var(--panel2); }
+  .fun-body { padding: 6px 16px 14px; }
+  .fun-group { margin-top: 12px; }
+  .fun-cat { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+  .fun-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+  .fun-btn { text-align: center; }
+  .fun-foot { padding: 12px 16px 16px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); margin-top: 6px; }
   .console { background: #0a0c0e; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; height: 200px; overflow: auto;
     font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: #cfe8d8; }
   .console .cmd { color: var(--accent); }
@@ -499,13 +516,43 @@
   }
 
   // ---------------------------------------------------------------- Verwalten (Konsole + Spieler)
-  const EFFECTS = {
-    "Übelkeit": "effect give %p minecraft:nausea 15 0",
-    "Leuchten": "effect give %p minecraft:glowing 60 0",
-    "Blindheit": "effect give %p minecraft:blindness 8 0",
-    "Langsamkeit": "effect give %p minecraft:slowness 15 2",
-    "Kurz schweben": "effect give %p minecraft:levitation 4 1",
-    "Effekte löschen": "effect clear %p"
+  // Spaß-Aktionen, nach Gruppen. %p wird durch den Spielernamen ersetzt.
+  const FUN = {
+    "Effekte": {
+      "Übelkeit": "effect give %p minecraft:nausea 15 0",
+      "Blindheit": "effect give %p minecraft:blindness 8 0",
+      "Dunkelheit": "effect give %p minecraft:darkness 12 0",
+      "Langsamkeit": "effect give %p minecraft:slowness 15 3",
+      "Schwäche": "effect give %p minecraft:weakness 30 2",
+      "Vergiften": "effect give %p minecraft:poison 10 1",
+      "Hunger": "effect give %p minecraft:hunger 30 2",
+      "Wither": "effect give %p minecraft:wither 6 0",
+      "Leuchten": "effect give %p minecraft:glowing 60 0",
+      "Unsichtbar": "effect give %p minecraft:invisibility 30 0"
+    },
+    "Gutes": {
+      "Schnelligkeit": "effect give %p minecraft:speed 30 3",
+      "Sprungkraft": "effect give %p minecraft:jump_boost 30 3",
+      "Stärke": "effect give %p minecraft:strength 30 2",
+      "Resistenz": "effect give %p minecraft:resistance 30 2",
+      "Regeneration": "effect give %p minecraft:regeneration 15 1",
+      "Nachtsicht": "effect give %p minecraft:night_vision 120 0",
+      "Wasseratmung": "effect give %p minecraft:water_breathing 120 0",
+      "Feuerschutz": "effect give %p minecraft:fire_resistance 60 0"
+    },
+    "Troll": {
+      "Kurz schweben": "effect give %p minecraft:levitation 4 1",
+      "Rakete": "effect give %p minecraft:levitation 3 9",
+      "Blitz": "execute at %p run summon minecraft:lightning_bolt",
+      "In die Luft": "tp %p ~ ~40 ~",
+      "Winzig": "attribute %p minecraft:scale base set 0.35",
+      "Riesig": "attribute %p minecraft:scale base set 2.5",
+      "Zombie-Alarm": "execute at %p run summon minecraft:zombie ~ ~ ~"
+    },
+    "Zurücksetzen": {
+      "Normale Größe": "attribute %p minecraft:scale base set 1",
+      "Effekte löschen": "effect clear %p"
+    }
   };
 
   function openManage(x) {
@@ -536,13 +583,7 @@
             el("button", { class: "btn small", title: "OP entziehen", onclick: () => runCmd("deop " + name) }, "DeOP"),
             el("button", { class: "btn small", onclick: () => runCmd("kick " + name) }, "Kick"),
             el("button", { class: "btn small danger", onclick: () => { if (confirm(name + " bannen?")) runCmd("ban " + name); } }, "Ban"),
-            (() => {
-              const sel = el("select", { title: "Effekt auf " + name },
-                el("option", { value: "" }, "Spaß …"),
-                ...Object.keys(EFFECTS).map(k => el("option", { value: k }, k)));
-              sel.addEventListener("change", () => { if (sel.value) { runCmd(EFFECTS[sel.value].replaceAll("%p", name)); sel.value = ""; } });
-              return sel;
-            })()
+            el("button", { class: "btn small fun", title: "Spaß-Menü für " + name, onclick: () => openFun(name, runCmd) }, "Spaß \u25BE")
           )))
       : [el("div", { class: "muted" }, "Gerade niemand online.")];
 
@@ -573,6 +614,29 @@
     line("Verbunden. Gib einen Befehl ein.", "cmd");
     m.querySelector(".console-row input").focus();
     $("#modal-backdrop").classList.remove("hidden");
+  }
+
+  function openFun(name, runCmd) {
+    const back = el("div", { class: "fun-backdrop" });
+    const close = () => back.remove();
+    const card = el("div", { class: "fun-card" },
+      el("div", { class: "fun-head" },
+        el("h4", {}, "Spaß mit " + name),
+        el("button", { class: "fun-x", title: "Schließen", onclick: close }, "\u2715")),
+      el("div", { class: "fun-body" },
+        ...Object.entries(FUN).map(([cat, items]) =>
+          el("div", { class: "fun-group" },
+            el("div", { class: "fun-cat" }, cat),
+            el("div", { class: "fun-grid" },
+              ...Object.entries(items).map(([label, cmd]) =>
+                el("button", { class: "btn small fun-btn", onclick: () => runCmd(cmd.replaceAll("%p", name)) }, label)))))),
+      el("div", { class: "fun-foot" }, "Mehrere nacheinander anklickbar. Wirkt sofort auf " + name + "."));
+    back.append(card);
+    back.addEventListener("click", (e) => { if (e.target === back) close(); });
+    document.addEventListener("keydown", function esc(e) {
+      if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); }
+    });
+    document.body.append(back);
   }
 
   function download(key) {
