@@ -89,6 +89,45 @@
   .live.off { color: var(--danger); border-color: var(--danger-line); }
   .live.off i { background: var(--danger); box-shadow: 0 0 9px var(--danger); animation: none; }
 
+  /* Icon-Rail + Work-Split (Dashboard-Layout) */
+  .rail { width: 66px; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    padding: 16px 0; border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--bg2), var(--bg));
+    position: sticky; top: 0; height: 100vh; }
+  .rail-mark { margin-bottom: 10px; }
+  .rail-mark .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+  .rail-nav { display: flex; flex-direction: column; gap: 6px; }
+  .rail-foot { margin-top: auto; }
+  .railbtn { position: relative; width: 46px; height: 46px; border-radius: 13px; border: 1px solid transparent; background: none;
+    color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: color .15s, background .15s, border-color .15s; }
+  .railbtn:hover { color: var(--text); background: var(--panel); }
+  .railbtn.active { color: var(--text); background: var(--accent-dim); border-color: var(--accent-line); }
+  .railbtn svg { width: 21px; height: 21px; }
+  .railbtn .count { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+    border-radius: 8px; background: var(--accent); color: #06130d; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+  .railbtn::after { content: attr(data-tip); position: absolute; left: 56px; top: 50%; transform: translateY(-50%);
+    background: var(--panel3); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 20; box-shadow: var(--shadow); }
+  .railbtn:hover::after { opacity: 1; }
+
+  .work { flex: 1; min-width: 0; display: flex; gap: 20px; padding: 26px 28px 44px; align-items: flex-start; }
+  .work-main { flex: 1; min-width: 0; }
+  .work-aside { width: 318px; flex: none; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 26px; }
+  .work-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .work-kicker { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .01em; }
+  .work-title { margin: 3px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .aside-stats { display: flex; flex-direction: column; gap: 12px; }
+  .work-aside .live { align-self: flex-start; }
+  @media (max-width: 980px) {
+    .work { flex-direction: column; padding: 20px 16px 36px; }
+    .work-aside { width: 100%; position: static; }
+    .aside-stats { flex-direction: row; }
+    .aside-stats .stat { flex: 1; }
+  }
+  @media (max-width: 560px) {
+    .rail { width: 56px; }
+    .aside-stats { flex-direction: column; }
+  }
+
   .kill { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: var(--radius);
     border: 1px solid var(--accent-line); background: linear-gradient(180deg, var(--panel), var(--bg2));
     margin-bottom: 18px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
@@ -416,44 +455,34 @@
 </section>
 
 <section id="app" class="hidden shell">
-  <aside class="sidebar">
-    <div class="side-brand"><div class="brand-mark"></div><span id="brand-name">Nikos Panel</span></div>
-    <nav class="side-cats" id="cats">
-      <div class="side-sub">Kategorien</div>
-      <button class="cat active" data-cat="antixray" type="button"><span class="ci"></span>AntiXray</button>
-      <button class="cat ghost" id="cat-add" type="button">＋ Kategorie</button>
+  <aside class="rail">
+    <div class="rail-mark"><div class="brand-mark"></div></div>
+    <nav class="rail-nav" id="tabnav">
+      <button data-tab="servers" class="railbtn active" data-tip="Server" title="Server" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+        <span class="count" id="c-servers">0</span></button>
+      <button data-tab="keys" class="railbtn" data-tip="Keys" title="Keys" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 21 2m-4 3 2 2m-5 1 2 2"/></svg>
+        <span class="count" id="c-keys">0</span></button>
+      <button data-tab="events" class="railbtn" data-tip="Verlauf" title="Verlauf" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l3 2"/></svg></button>
+      <button data-tab="settings" class="railbtn" data-tip="Einstellungen" title="Einstellungen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V15z"/></svg></button>
     </nav>
-    <div class="side-foot">
-      <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
-      <button class="btn small" id="logout">Abmelden</button>
+    <div class="rail-foot">
+      <button class="railbtn" id="logout" data-tip="Abmelden" title="Abmelden" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
     </div>
   </aside>
 
-  <div class="main-area">
-    <div class="main-inner">
-    <div class="cat-panel" data-cat-panel="antixray">
-    <div class="kill" id="kill">
-      <div class="grow">
-        <h2 id="kill-title">Plugin ist global eingeschaltet</h2>
-        <p id="kill-text">Alle Server mit gültigem Key dürfen AntiXray nutzen.</p>
+  <div class="work">
+    <div class="work-main">
+      <div class="work-head">
+        <div>
+          <div class="work-kicker" id="brand-name">Nikos Panel</div>
+          <h1 class="work-title" id="page-title">Server</h1>
+        </div>
       </div>
-      <label class="switch" title="Plugin auf allen Servern an/aus">
-        <input type="checkbox" id="global-switch"><span></span>
-      </label>
-    </div>
-
-    <div class="stats">
-      <div class="stat"><div class="label">Server online</div><div class="value" id="st-servers">–</div></div>
-      <div class="stat"><div class="label">Spieler online</div><div class="value" id="st-players">–</div></div>
-      <div class="stat"><div class="label">Keys</div><div class="value" id="st-keys">–</div></div>
-    </div>
-
-    <nav class="tabs">
-      <button data-tab="servers" class="active">Server<span class="count" id="c-servers">0</span></button>
-      <button data-tab="keys">Keys<span class="count" id="c-keys">0</span></button>
-      <button data-tab="events">Verlauf</button>
-      <button data-tab="settings">Einstellungen</button>
-    </nav>
 
     <!-- Server -->
     <section data-panel="servers" class="card">
@@ -549,7 +578,24 @@
       </div>
     </section>
     </div>
-    </div>
+
+    <aside class="work-aside">
+      <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
+      <div class="kill" id="kill">
+        <div class="grow">
+          <h2 id="kill-title">Plugin ist global eingeschaltet</h2>
+          <p id="kill-text">Alle Server mit gültigem Key dürfen AntiXray nutzen.</p>
+        </div>
+        <label class="switch" title="Plugin auf allen Servern an/aus">
+          <input type="checkbox" id="global-switch"><span></span>
+        </label>
+      </div>
+      <div class="aside-stats">
+        <div class="stat"><div class="label">Server online</div><div class="value" id="st-servers">–</div></div>
+        <div class="stat"><div class="label">Spieler online</div><div class="value" id="st-players">–</div></div>
+        <div class="stat"><div class="label">Keys</div><div class="value" id="st-keys">–</div></div>
+      </div>
+    </aside>
   </div>
 </section>
 
@@ -634,8 +680,9 @@
     $("#st-servers").textContent = s.stats.serversOnline;
     $("#st-players").textContent = s.stats.players;
     $("#st-keys").textContent = s.stats.keys;
-    $("#c-keys").textContent = s.keys.length;
-    $("#c-servers").textContent = s.servers.filter(x => x.online).length;
+    const sc = (sel, n) => { const e = $(sel); if (e) { e.textContent = n; e.style.display = n > 0 ? "" : "none"; } };
+    sc("#c-keys", s.keys.length);
+    sc("#c-servers", s.servers.filter(x => x.online).length);
 
     renderServers(s);
     renderKeys(s);
@@ -1526,9 +1573,11 @@
   });
   $("#logout").addEventListener("click", () => logout(true));
 
-  document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("active", x === b));
+  const TAB_TITLES = { servers: "Server", keys: "Keys", events: "Verlauf", settings: "Einstellungen" };
+  document.querySelectorAll(".railbtn[data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".railbtn[data-tab]").forEach(x => x.classList.toggle("active", x === b));
     document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== b.dataset.tab));
+    const pt = $("#page-title"); if (pt) pt.textContent = TAB_TITLES[b.dataset.tab] || "";
   }));
   const catAdd = $("#cat-add");
   if (catAdd) catAdd.addEventListener("click", () => toast("Platz für weitere Kategorien ist da – sag einfach, welches Modul rein soll (z.B. Spielerverwaltung, Shop, Statistiken)."));
