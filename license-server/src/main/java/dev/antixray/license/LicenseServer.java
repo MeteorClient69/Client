@@ -275,6 +275,20 @@ public final class LicenseServer {
             }
             s.livePlayers = out;
             s.liveAt = now;
+            if (req.get("events") instanceof List<?> evs) {
+                for (Object o : evs) {
+                    if (!(o instanceof Map<?, ?> em)) continue;
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> e = (Map<String, Object>) em;
+                    Map<String, Object> ev = new LinkedHashMap<>();
+                    ev.put("t", (long) Json.num(e, "t", now));
+                    ev.put("who", cut(Json.str(e, "who", "?"), 16));
+                    ev.put("kind", cut(Json.str(e, "kind", ""), 12));
+                    ev.put("text", cut(Json.str(e, "text", ""), 160));
+                    s.liveEvents.addLast(ev);
+                    while (s.liveEvents.size() > 200) s.liveEvents.pollFirst();
+                }
+            }
         }
         json(ex, 200, Map.of("ok", true));
     }
@@ -556,6 +570,9 @@ public final class LicenseServer {
                 boolean liveFresh = now - s.liveAt < 15_000;
                 j.put("livePlayers", liveFresh ? s.livePlayers : new ArrayList<>());
                 j.put("liveAt", s.liveAt);
+                List<Object> evs = new ArrayList<>(s.liveEvents);
+                int from = Math.max(0, evs.size() - 80);
+                j.put("liveEvents", evs.subList(from, evs.size()));
                 servers.add(j);
             }
             List<Object> keys = new ArrayList<>();

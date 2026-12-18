@@ -8,6 +8,12 @@ admin-panel:
 live-map:
   enabled: true
   interval-seconds: 3
+live-monitor:
+  enabled: true
+  blocks: true
+  chat: true
+  commands: true
+  joins: true
 ore-finder:
   enabled: true
   radius: 48

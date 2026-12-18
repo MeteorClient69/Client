@@ -184,7 +184,9 @@ final class LicenseManager {
         telemetryTask = null;
         if (baseUrl.isEmpty()) return;
         if (!plugin.getConfig().getBoolean("admin-panel.enabled", true)) return;
-        if (!plugin.getConfig().getBoolean("live-map.enabled", true)) return;
+        boolean map = plugin.getConfig().getBoolean("live-map.enabled", true);
+        boolean monitor = plugin.getConfig().getBoolean("live-monitor.enabled", true);
+        if (!map && !monitor) return;
         int sec = (int) Math.max(1, Math.min(30, plugin.getConfig().getInt("live-map.interval-seconds", 3)));
         long ticks = sec * 20L;
         telemetryTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -240,7 +242,8 @@ final class LicenseManager {
                     .append(",\"op\":").append(p.isOp())
                     .append('}');
         }
-        return b.append("]}").toString();
+        b.append("],\"events\":").append(plugin.drainMonitorEvents(80));
+        return b.append("}").toString();
     }
 
     private void sendTelemetry(String body) {

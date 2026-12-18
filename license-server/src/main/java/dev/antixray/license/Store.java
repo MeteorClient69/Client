@@ -85,9 +85,10 @@ final class Store {
         String lastStatus = "";
         boolean adminPanel;
         final List<String> playerNames = new ArrayList<>();
-        // Live-Karte: nur im Speicher, nicht gespeichert.
+        // Live-Karte + Live-Monitor: nur im Speicher, nicht gespeichert.
         long liveAt;
         List<Map<String, Object>> livePlayers = new ArrayList<>();
+        final java.util.ArrayDeque<Map<String, Object>> liveEvents = new java.util.ArrayDeque<>();
 
         boolean online(long now) {
             return now - lastSeen < ONLINE_MILLIS;

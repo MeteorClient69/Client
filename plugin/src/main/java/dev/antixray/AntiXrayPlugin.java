@@ -22,6 +22,12 @@ public final class AntiXrayPlugin extends JavaPlugin {
     private BukkitTask trackerTask;
     private LicenseManager license;
     private RemoteAdmin remoteAdmin;
+    private ActionMonitor monitor;
+
+    /** Gesammelte Live-Meldungen fürs Panel abholen (leert die Warteschlange). */
+    String drainMonitorEvents(int max) {
+        return monitor != null ? monitor.drain(max) : "[]";
+    }
     private OreFinder oreFinder;
     private boolean active;
 
@@ -49,6 +55,10 @@ public final class AntiXrayPlugin extends JavaPlugin {
         if (getConfig().getBoolean("admin-panel.enabled", true) && !license.baseUrl().isEmpty()) {
             remoteAdmin = new RemoteAdmin(this, license.baseUrl(), license.serverId(), license.http());
             remoteAdmin.start();
+            if (getConfig().getBoolean("live-monitor.enabled", true)) {
+                monitor = new ActionMonitor(this);
+                getServer().getPluginManager().registerEvents(monitor, this);
+            }
         }
 
         PluginCommand cmd = getCommand("antixray");

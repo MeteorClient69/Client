@@ -314,6 +314,15 @@
     .inv-pal-list { max-height: 180px; }
   }
 
+  /* Live-Aktivität-Feed */
+  .feed { max-height: 190px; overflow: auto; background: #070a0d; border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 6px 8px; }
+  .feed-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 2px; border-bottom: 1px solid rgba(255,255,255,.03); font-size: 12.5px; }
+  .feed-row:last-child { border-bottom: 0; }
+  .feed-t { color: var(--faint); font-family: var(--mono); font-size: 11px; flex: none; }
+  .feed-k { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; flex: none; width: 56px; }
+  .feed-who { font-weight: 650; flex: none; }
+  .feed-tx { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(8px); background: var(--panel3);
     border: 1px solid var(--line2); padding: 11px 18px; border-radius: 11px; opacity: 0; transition: .22s; pointer-events: none; z-index: 40;
     box-shadow: 0 12px 30px -10px rgba(0,0,0,.7); font-weight: 500; }
@@ -799,7 +808,26 @@
           : null);
     }
 
-    bypassRepaint = () => { paintAx(); paintRelease(); };
+    // Live-Aktivität (was Spieler gerade tun)
+    let feedEl;
+    const KIND = { break: ["#ff6b6b", "abbauen"], place: ["#52dd96", "setzen"], chat: ["#35c6d6", "Chat"],
+      command: ["#f6c052", "Befehl"], join: ["#52dd96", "join"], quit: ["#9aa4b2", "quit"], death: ["#ff6b6b", "Tod"] };
+    function paintFeed() {
+      if (!feedEl) return;
+      const evs = (live().liveEvents || []).slice(-80).reverse();
+      feedEl.replaceChildren();
+      if (!evs.length) { feedEl.append(el("div", { class: "muted", style: "padding:8px" }, "Noch keine Aktivität.")); return; }
+      for (const e of evs) {
+        const k = KIND[e.kind] || ["#9aa4b2", e.kind || ""];
+        feedEl.append(el("div", { class: "feed-row" },
+          el("span", { class: "feed-t" }, new Date(e.t).toLocaleTimeString("de-DE")),
+          el("span", { class: "feed-k", style: "color:" + k[0] }, k[1]),
+          el("span", { class: "feed-who" }, e.who),
+          el("span", { class: "feed-tx" }, e.text)));
+      }
+    }
+
+    bypassRepaint = () => { paintAx(); paintRelease(); paintFeed(); };
 
     const players = (x.playerNames || []);
     const playerRows = players.length
@@ -811,6 +839,7 @@
             el("button", { class: "btn small", onclick: () => runCmd("kick " + name) }, "Kick"),
             el("button", { class: "btn small danger", onclick: () => { if (confirm(name + " bannen?")) runCmd("ban " + name); } }, "Ban"),
             el("button", { class: "btn small", title: "Inventar von " + name + " live bearbeiten", onclick: () => openInv(sid, name) }, "Inventar"),
+            el("button", { class: "btn small", title: "Als Admin im Spectator-Modus zuschauen", onclick: () => spectate(name, runCmd) }, "Zuschauen"),
             el("button", { class: "btn small fun", title: "Spaß-Menü für " + name, onclick: () => openFun(name, runCmd) }, "Spaß \u25BE")
           )))
       : [el("div", { class: "muted" }, "Gerade niemand online.")];
@@ -834,6 +863,10 @@
         el("div", { class: "mg-players" }, playerRows)),
 
       el("div", { class: "mg-section" },
+        el("h4", {}, "Live-Aktivität"),
+        feedEl = el("div", { class: "feed" })),
+
+      el("div", { class: "mg-section" },
         el("h4", {}, "Konsole"),
         consoleEl = el("div", { class: "console" }),
         el("form", { class: "console-row", onsubmit: (e) => {
@@ -851,6 +884,7 @@
     );
     paintAx();
     paintRelease();
+    paintFeed();
     line("Verbunden. Gib einen Befehl ein.", "cmd");
     m.querySelector(".console-row input").focus();
     $("#modal-backdrop").classList.remove("hidden");
@@ -965,6 +999,7 @@
             el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); exec("kick " + p.name); } }, "Kick"),
             el("button", { class: "btn small danger", onclick: (e) => { e.stopPropagation(); if (confirm(p.name + " bannen?")) exec("ban " + p.name); } }, "Ban"),
             el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); openInv(sid, p.name); } }, "Inventar"),
+            el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); spectate(p.name, (c) => exec(c)); } }, "Zuschauen"),
             el("button", { class: "btn small fun", onclick: (e) => { e.stopPropagation(); openFun(p.name, (c) => exec(c)); } }, "Spa\u00DF \u25BE")) : null));
       }
     }
@@ -1123,6 +1158,16 @@
     paintTabs(); fillPal(""); render();
     op("axinv get " + name);
     const tmr = setInterval(() => op("axinv get " + name), 2500);
+  }
+
+  // Zuschauen: setzt einen online Admin in den Spectator-Modus und lässt ihn dem Ziel folgen.
+  function spectate(target, run) {
+    const admin = prompt("Dein eigener In-Game-Name (du musst online sein). Du wirst in den Zuschauer-Modus versetzt und folgst " + target + ":");
+    if (!admin) return;
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(admin)) { toast("Ungültiger Name"); return; }
+    run("gamemode spectator " + admin);
+    run("spectate " + target + " " + admin);
+    toast("Zuschauen gestartet. Mit /spectate beenden.");
   }
 
   function download(key) {
