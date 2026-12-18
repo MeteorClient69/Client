@@ -165,6 +165,8 @@ final class Store {
     int heartbeatSeconds = 30;
     String brandName = "";
     String theme = "";
+    String totpSecret = "";
+    boolean totpEnabled = false;
     final List<Category> categories = new ArrayList<>();
     final Map<String, LicenseKey> keys = new LinkedHashMap<>();
     final Map<String, ServerInfo> servers = new LinkedHashMap<>();
@@ -222,6 +224,8 @@ final class Store {
         heartbeatSeconds = (int) Math.max(10, Math.min(300, Json.num(root, "heartbeatSeconds", 30)));
         brandName = Json.str(root, "brandName", "");
         theme = Json.str(root, "theme", "");
+        totpSecret = Json.str(root, "totpSecret", "");
+        totpEnabled = Json.bool(root, "totpEnabled", false);
         categories.clear();
         keys.clear();
         servers.clear();
@@ -265,6 +269,8 @@ final class Store {
         m.put("heartbeatSeconds", heartbeatSeconds);
         m.put("brandName", brandName);
         m.put("theme", theme);
+        m.put("totpSecret", totpSecret);
+        m.put("totpEnabled", totpEnabled);
         List<Object> cats = new ArrayList<>();
         for (Category c : categories) cats.add(c.toJson());
         m.put("categories", cats);

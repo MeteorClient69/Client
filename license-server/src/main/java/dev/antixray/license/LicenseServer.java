@@ -377,7 +377,17 @@ public final class LicenseServer {
         }
         Map<String, Object> req = Json.parseObject(body(ex, 4096));
         String pw = Json.str(req, "password", "");
+        String code = Json.str(req, "code", "");
         boolean ok = MessageDigest.isEqual(pw.getBytes(StandardCharsets.UTF_8), adminPassword.getBytes(StandardCharsets.UTF_8));
+        boolean twoFa;
+        String secret;
+        synchronized (store) { twoFa = store.totpEnabled; secret = store.totpSecret; }
+        // Passwort stimmt, aber 2FA ist aktiv und es fehlt (noch) ein gültiger Code:
+        // nicht als Fehlversuch werten, nur den Code nachfordern.
+        if (ok && twoFa && !Totp.verify(secret, code)) {
+            json(ex, 401, Map.of("error", code.isBlank() ? "2FA-Code erforderlich" : "Code ungültig oder abgelaufen", "need2fa", true));
+            return;
+        }
         if (!ok) {
             int[] fails = loginFails.computeIfAbsent(ip, k -> new int[1]);
             if (++fails[0] >= 8) {
@@ -386,7 +396,7 @@ public final class LicenseServer {
                 store.event("security", "Login von " + ip + " nach 8 Fehlversuchen für 10 Minuten gesperrt");
             }
             try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            json(ex, 403, Map.of("error", "Falsches Passwort"));
+            json(ex, 403, Map.of("error", "Falsches Passwort", "need2fa", twoFa));
             return;
         }
         loginFails.remove(ip);
@@ -446,6 +456,7 @@ public final class LicenseServer {
             case "keys" -> handleKeys(ex, parts, method);
             case "servers" -> handleServers(ex, parts, method);
             case "categories" -> handleCategories(ex, parts, method);
+            case "2fa" -> handle2fa(ex, parts, method);
             case "download" -> handleDownload(ex);
             default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
         }
@@ -512,6 +523,61 @@ public final class LicenseServer {
             store.markDirty(true);
         }
         json(ex, 200, state(ex));
+    }
+
+    private void handle2fa(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        String action = parts.length > 1 ? parts[1] : "";
+        Map<String, Object> req = Json.parseObject(body(ex, 2048));
+        String pw = Json.str(req, "password", "");
+        boolean pwOk = MessageDigest.isEqual(pw.getBytes(StandardCharsets.UTF_8), adminPassword.getBytes(StandardCharsets.UTF_8));
+        switch (action) {
+            case "setup" -> {
+                // Neues Geheimnis erzeugen (noch nicht aktiv) und zum Einrichten zurückgeben.
+                if (!pwOk) throw new IllegalArgumentException("Passwort bestätigen, um 2FA einzurichten");
+                String secret;
+                synchronized (store) {
+                    if (store.totpEnabled) throw new IllegalArgumentException("2FA ist bereits aktiv");
+                    secret = Totp.newSecret();
+                    store.totpSecret = secret;
+                    store.markDirty(true);
+                }
+                json(ex, 200, Map.of("secret", secret, "otpauth", Totp.otpauthUrl(brandForOtp(), "Admin", secret)));
+            }
+            case "enable" -> {
+                if (!pwOk) throw new IllegalArgumentException("Passwort bestätigen");
+                String code = Json.str(req, "code", "");
+                synchronized (store) {
+                    if (store.totpSecret.isEmpty()) throw new IllegalArgumentException("Erst einrichten");
+                    if (!Totp.verify(store.totpSecret, code)) throw new IllegalArgumentException("Code ungültig – bitte den aktuellen aus der App eingeben");
+                    store.totpEnabled = true;
+                    store.event("security", "Zwei-Faktor-Anmeldung aktiviert");
+                    store.markDirty(true);
+                }
+                json(ex, 200, Map.of("ok", true));
+            }
+            case "disable" -> {
+                if (!pwOk) throw new IllegalArgumentException("Passwort bestätigen");
+                String code = Json.str(req, "code", "");
+                synchronized (store) {
+                    if (!store.totpEnabled) throw new IllegalArgumentException("2FA ist nicht aktiv");
+                    if (!Totp.verify(store.totpSecret, code)) throw new IllegalArgumentException("Code ungültig");
+                    store.totpEnabled = false;
+                    store.totpSecret = "";
+                    store.event("security", "Zwei-Faktor-Anmeldung deaktiviert");
+                    store.markDirty(true);
+                }
+                json(ex, 200, Map.of("ok", true));
+            }
+            default -> throw new IllegalArgumentException("Unbekannte Aktion");
+        }
+    }
+
+    private String brandForOtp() {
+        String b;
+        synchronized (store) { b = store.brandName; }
+        b = b == null ? "" : b.replaceAll("[:?#]", " ").trim();
+        return b.isEmpty() ? "Nikos Panel" : b;
     }
 
     private void handleCategories(HttpExchange ex, String[] parts, String method) throws IOException {
@@ -667,6 +733,7 @@ public final class LicenseServer {
             settings.put("gistBackup", store.gistEnabled());
             settings.put("brandName", store.brandName);
             settings.put("theme", store.theme);
+            settings.put("twoFactor", store.totpEnabled);
             List<Object> cats = new ArrayList<>();
             for (Store.Category c : store.categories) cats.add(c.toJson());
             m.put("categories", cats);
