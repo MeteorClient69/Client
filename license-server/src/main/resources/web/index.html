@@ -270,6 +270,50 @@
     .map-side { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: 40%; }
   }
 
+  /* Inventar-Editor */
+  .inv-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(3px); z-index: 36; display: grid; place-items: center; padding: 18px; animation: fade .15s ease; }
+  .inv-card { background: linear-gradient(180deg, var(--panel), var(--bg2)); border: 1px solid var(--line2); border-radius: 16px;
+    width: 100%; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 30px 80px -24px rgba(0,0,0,.85); animation: rise .18s ease; }
+  .inv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .inv-head-l { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .inv-head-l h4 { margin: 0; font-size: 15px; }
+  .inv-body { display: flex; min-height: 0; overflow: auto; }
+  .inv-main { padding: 16px; flex: 1; min-width: 0; }
+  .inv-pal { width: 230px; flex: none; border-left: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg2); }
+  .inv-pal-head { display: flex; gap: 8px; }
+  .inv-pal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; overflow: auto; align-content: start; max-height: 52vh; }
+  .inv-pal-note { color: var(--faint); font-size: 11px; line-height: 1.4; }
+  .inv-grid { background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 12px; }
+  .inv-armor { display: flex; gap: 6px; margin-bottom: 8px; }
+  .inv-gap { flex: 1; }
+  .inv-sep { height: 1px; background: var(--line); margin: 10px 2px; }
+  .inv-rows { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  .inv-hotbar { margin-top: 10px; }
+  .inv-slot { aspect-ratio: 1; background: #0d1116; border: 1px solid var(--line2); border-radius: 7px; position: relative;
+    display: grid; place-items: center; min-width: 40px; }
+  .inv-slot.armor { background: #0b1a14; }
+  .inv-slot.over { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(82,221,150,.3); }
+  .inv-slot.sel { border-color: var(--accent); }
+  .inv-ghost { color: #3b4350; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+  .inv-tile { position: absolute; inset: 3px; border-radius: 5px; cursor: grab; display: grid; place-items: center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 -8px 10px -6px rgba(0,0,0,.6); }
+  .inv-tile:active { cursor: grabbing; }
+  .inv-tile.pal { position: static; aspect-ratio: 1; inset: auto; }
+  .inv-tile .inv-ab { font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); letter-spacing: .02em; }
+  .inv-tile .inv-amt { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+  .inv-tile.ench { outline: 1px solid rgba(190,120,255,.8); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 0 10px -2px rgba(170,90,255,.8); }
+  .inv-foot { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; min-height: 44px; }
+  .inv-selinfo .sub { color: var(--muted); font-size: 12px; }
+  .inv-trash { margin-top: 10px; border: 1px dashed var(--line2); border-radius: 9px; padding: 10px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .inv-trash.over { border-color: var(--danger); color: var(--danger); background: var(--danger-dim); }
+  @media (max-width: 720px) {
+    .inv-body { flex-direction: column; }
+    .inv-pal { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+    .inv-pal-list { max-height: 180px; }
+  }
+
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(8px); background: var(--panel3);
     border: 1px solid var(--line2); padding: 11px 18px; border-radius: 11px; opacity: 0; transition: .22s; pointer-events: none; z-index: 40;
     box-shadow: 0 12px 30px -10px rgba(0,0,0,.7); font-weight: 500; }
@@ -766,6 +810,7 @@
             el("button", { class: "btn small", title: "OP entziehen", onclick: () => runCmd("deop " + name) }, "DeOP"),
             el("button", { class: "btn small", onclick: () => runCmd("kick " + name) }, "Kick"),
             el("button", { class: "btn small danger", onclick: () => { if (confirm(name + " bannen?")) runCmd("ban " + name); } }, "Ban"),
+            el("button", { class: "btn small", title: "Inventar von " + name + " live bearbeiten", onclick: () => openInv(sid, name) }, "Inventar"),
             el("button", { class: "btn small fun", title: "Spaß-Menü für " + name, onclick: () => openFun(name, runCmd) }, "Spaß \u25BE")
           )))
       : [el("div", { class: "muted" }, "Gerade niemand online.")];
@@ -919,6 +964,7 @@
             el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); exec("deop " + p.name); } }, "DeOP"),
             el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); exec("kick " + p.name); } }, "Kick"),
             el("button", { class: "btn small danger", onclick: (e) => { e.stopPropagation(); if (confirm(p.name + " bannen?")) exec("ban " + p.name); } }, "Ban"),
+            el("button", { class: "btn small", onclick: (e) => { e.stopPropagation(); openInv(sid, p.name); } }, "Inventar"),
             el("button", { class: "btn small fun", onclick: (e) => { e.stopPropagation(); openFun(p.name, (c) => exec(c)); } }, "Spa\u00DF \u25BE")) : null));
       }
     }
@@ -936,6 +982,147 @@
     document.body.append(back);
     const tmr = setInterval(() => { draw(); drawList(); }, 1500);
     requestAnimationFrame(() => { draw(); drawList(); });
+  }
+
+  // ---------------------------------------------------------------- Inventar-Editor
+  const INV_MATS = ["STONE","COBBLESTONE","DIRT","GRASS_BLOCK","OAK_LOG","OAK_PLANKS","OBSIDIAN","TNT","TORCH",
+    "CRAFTING_TABLE","FURNACE","CHEST","ENDER_CHEST","SHULKER_BOX","ANVIL","ENCHANTING_TABLE","BEACON","BOOKSHELF",
+    "COAL","RAW_IRON","IRON_INGOT","IRON_BLOCK","RAW_GOLD","GOLD_INGOT","GOLD_BLOCK","DIAMOND","DIAMOND_BLOCK",
+    "EMERALD","EMERALD_BLOCK","NETHERITE_INGOT","NETHERITE_BLOCK","REDSTONE","LAPIS_LAZULI","QUARTZ","AMETHYST_SHARD",
+    "NETHER_STAR","DRAGON_EGG","ELYTRA","TOTEM_OF_UNDYING","ENDER_PEARL","ENDER_EYE","EXPERIENCE_BOTTLE",
+    "DIAMOND_SWORD","NETHERITE_SWORD","DIAMOND_PICKAXE","NETHERITE_PICKAXE","DIAMOND_AXE","DIAMOND_SHOVEL","BOW","CROSSBOW","ARROW","TRIDENT","SHIELD","FISHING_ROD",
+    "DIAMOND_HELMET","DIAMOND_CHESTPLATE","DIAMOND_LEGGINGS","DIAMOND_BOOTS","NETHERITE_HELMET","NETHERITE_CHESTPLATE","NETHERITE_LEGGINGS","NETHERITE_BOOTS",
+    "GOLDEN_APPLE","ENCHANTED_GOLDEN_APPLE","BREAD","COOKED_BEEF","GOLDEN_CARROT","POTION","SPLASH_POTION","FIREWORK_ROCKET",
+    "WATER_BUCKET","LAVA_BUCKET","BUCKET","MILK_BUCKET","OAK_BOAT","MINECART","SADDLE","NAME_TAG","LEAD","SPYGLASS","CLOCK","COMPASS","MAP","BOOK","PAPER","STICK","STRING","GUNPOWDER","BLAZE_ROD","GHAST_TEAR","SPAWNER","COMMAND_BLOCK","BARRIER","BEDROCK"];
+  const pretty = (t) => (t || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const matHue = (t) => { let h = 0; for (const c of (t || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  function invApi(sid, cmd) {
+    return api("/api/admin/servers/" + enc(sid) + "/exec", { command: cmd }).then(r => {
+      try { return JSON.parse(r.output || "{}"); } catch (_) { return { ok: false, error: "Antwort unlesbar" }; }
+    });
+  }
+
+  function openInv(sid, name) {
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) { toast("Ungültiger Spielername"); return; }
+    let view = "inv", snap = { inv: {}, ender: {} }, selected = null, palAmt = 1;
+    const back = el("div", { class: "inv-backdrop" });
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const close = () => { clearInterval(tmr); document.removeEventListener("keydown", esc); back.remove(); };
+    const op = async (cmd) => { const d = await invApi(sid, cmd); applySnap(d); };
+    function applySnap(d) {
+      if (!d || !d.ok) { if (d && d.error) toast(d.error); return; }
+      snap.inv = {}; (d.inv || []).forEach(it => snap.inv[it.s] = it);
+      snap.ender = {}; (d.ender || []).forEach(it => snap.ender[it.s] = it);
+      render();
+    }
+
+    const gridEl = el("div", { class: "inv-grid" });
+    const footEl = el("div", { class: "inv-foot" });
+    const palList = el("div", { class: "inv-pal-list" });
+    const tabInv = el("button", { class: "on-active", onclick: () => { view = "inv"; selected = null; paintTabs(); render(); } }, "Inventar");
+    const tabEnd = el("button", { onclick: () => { view = "ender"; selected = null; paintTabs(); render(); } }, "Enderchest");
+    const paintTabs = () => { tabInv.className = view === "inv" ? "on-active" : ""; tabEnd.className = view === "ender" ? "on-active" : ""; };
+
+    function tile(it) {
+      const t = el("div", { class: "inv-tile" + (it.e ? " ench" : ""), draggable: "true",
+        title: (it.n || pretty(it.t)) + " ×" + it.a,
+        style: "background:hsl(" + matHue(it.t) + ",45%,32%)" });
+      t.append(el("span", { class: "inv-ab" }, pretty(it.t).split(" ").map(w => w[0]).join("").slice(0, 3)));
+      if (it.a > 1) t.append(el("span", { class: "inv-amt" }, it.a));
+      t.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", JSON.stringify({ src: "slot", which: view, slot: it.s })));
+      return t;
+    }
+    function cell(slot, label) {
+      const has = snap[view][slot];
+      const c = el("div", { class: "inv-slot" + (selected === slot ? " sel" : "") + (label ? " armor" : "") },
+        has ? tile(has) : (label ? el("span", { class: "inv-ghost" }, label) : null));
+      c.addEventListener("dragover", (e) => { e.preventDefault(); c.classList.add("over"); });
+      c.addEventListener("dragleave", () => c.classList.remove("over"));
+      c.addEventListener("drop", (e) => {
+        e.preventDefault(); c.classList.remove("over");
+        let p; try { p = JSON.parse(e.dataTransfer.getData("text/plain")); } catch (_) { return; }
+        if (p.src === "pal") op("axinv set " + name + " " + view + " " + slot + " " + p.mat + " " + palAmt);
+        else if (p.src === "slot" && !(p.which === view && p.slot === slot)) op("axinv move " + name + " " + p.which + " " + p.slot + " " + view + " " + slot);
+      });
+      c.addEventListener("click", () => { selected = has ? slot : null; render(); });
+      c.addEventListener("contextmenu", (e) => { e.preventDefault(); if (has) op("axinv clear " + name + " " + view + " " + slot); });
+      return c;
+    }
+
+    function render() {
+      gridEl.replaceChildren();
+      if (view === "inv") {
+        const armor = el("div", { class: "inv-armor" },
+          cell(36, "Helm"), cell(37, "Brust"), cell(38, "Hose"), cell(39, "Schuhe"),
+          el("div", { class: "inv-gap" }), cell(40, "2.Hand"));
+        const main = el("div", { class: "inv-rows" });
+        for (let s = 9; s <= 35; s++) main.append(cell(s));
+        const hot = el("div", { class: "inv-rows inv-hotbar" });
+        for (let s = 0; s <= 8; s++) hot.append(cell(s));
+        gridEl.append(armor, el("div", { class: "inv-sep" }), main, hot);
+      } else {
+        const g = el("div", { class: "inv-rows" });
+        for (let s = 0; s <= 26; s++) g.append(cell(s));
+        gridEl.append(g);
+      }
+      // Fußzeile: ausgewählter Slot
+      footEl.replaceChildren();
+      const it = selected != null ? snap[view][selected] : null;
+      if (it) {
+        const amt = el("input", { type: "number", min: 1, max: 64, value: it.a, style: "width:72px" });
+        footEl.append(
+          el("div", { class: "inv-selinfo" }, el("b", {}, it.n || pretty(it.t)), el("span", { class: "sub" }, " " + it.t + " · Slot " + it.s + (it.e ? " · verzaubert" : ""))),
+          el("div", { class: "inline" },
+            amt,
+            el("button", { class: "btn small", onclick: () => op("axinv amount " + name + " " + view + " " + selected + " " + Number(amt.value || 1)) }, "Anzahl"),
+            el("button", { class: "btn small danger", onclick: () => { op("axinv clear " + name + " " + view + " " + selected); selected = null; } }, "Entfernen")));
+      } else {
+        footEl.append(el("div", { class: "muted" }, "Slot anklicken zum Bearbeiten · Ziehen zum Verschieben · Rechtsklick leert · aus der Palette ziehen fügt hinzu"));
+      }
+    }
+
+    // Palette
+    const search = el("input", { type: "text", placeholder: "Item suchen...", oninput: () => fillPal(search.value) });
+    const amtIn = el("input", { type: "number", min: 1, max: 64, value: 1, title: "Anzahl beim Hinzufügen",
+      style: "width:64px", oninput: () => palAmt = Math.max(1, Math.min(64, Number(amtIn.value || 1))) });
+    function fillPal(q) {
+      q = (q || "").toUpperCase();
+      palList.replaceChildren();
+      for (const m of INV_MATS) {
+        if (q && !m.includes(q)) continue;
+        const t = el("div", { class: "inv-tile pal", draggable: "true", title: pretty(m), style: "background:hsl(" + matHue(m) + ",45%,32%)" },
+          el("span", { class: "inv-ab" }, pretty(m).split(" ").map(w => w[0]).join("").slice(0, 3)));
+        t.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", JSON.stringify({ src: "pal", mat: m })));
+        palList.append(t);
+      }
+    }
+
+    const trash = el("div", { class: "inv-trash" }, "Zum Löschen hierher ziehen");
+    trash.addEventListener("dragover", (e) => { e.preventDefault(); trash.classList.add("over"); });
+    trash.addEventListener("dragleave", () => trash.classList.remove("over"));
+    trash.addEventListener("drop", (e) => {
+      e.preventDefault(); trash.classList.remove("over");
+      let p; try { p = JSON.parse(e.dataTransfer.getData("text/plain")); } catch (_) { return; }
+      if (p.src === "slot") op("axinv clear " + name + " " + p.which + " " + p.slot);
+    });
+
+    const card = el("div", { class: "inv-card" },
+      el("div", { class: "inv-head" },
+        el("div", { class: "inv-head-l" }, el("h4", {}, "Inventar: " + name), el("div", { class: "seg" }, tabInv, tabEnd)),
+        el("button", { class: "fun-x", title: "Schließen", onclick: close }, "\u2715")),
+      el("div", { class: "inv-body" },
+        el("div", { class: "inv-main" }, gridEl, footEl, trash),
+        el("div", { class: "inv-pal" },
+          el("div", { class: "inv-pal-head" }, search, amtIn),
+          palList,
+          el("div", { class: "inv-pal-note" }, "Items ohne echte Minecraft-Textur – Kürzel + Farbe. Zum Hinzufügen in einen Slot ziehen."))));
+    back.append(card);
+    back.addEventListener("click", (e) => { if (e.target === back) close(); });
+    document.addEventListener("keydown", esc);
+    document.body.append(back);
+    paintTabs(); fillPal(""); render();
+    op("axinv get " + name);
+    const tmr = setInterval(() => op("axinv get " + name), 2500);
   }
 
   function download(key) {

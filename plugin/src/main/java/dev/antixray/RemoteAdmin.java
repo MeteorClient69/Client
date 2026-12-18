@@ -91,6 +91,7 @@ final class RemoteAdmin {
     private void run(String id, String command) {
         String cmd = command.startsWith("/") ? command.substring(1) : command;
         String first = cmd.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        if (first.equals("axinv")) { handleInv(id, cmd); return; }
         if (blocked.contains(first)) {
             report(id, "Befehl \"" + first + "\" ist in der config.yml gesperrt.");
             return;
@@ -136,6 +137,20 @@ final class RemoteAdmin {
             report(id, "Konnte Befehl nicht ausführen: " + e.getMessage());
         } finally {
             if (cap != null) cap.detach();
+        }
+    }
+
+    /** Inventar-Operationen laufen auf dem Haupt-Thread und liefern JSON zurück. */
+    private void handleInv(String id, String cmd) {
+        CompletableFuture<String> done = new CompletableFuture<>();
+        try {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                try { done.complete(InventoryBridge.handle(cmd)); }
+                catch (Throwable t) { done.complete("{\"ok\":false,\"error\":\"intern\"}"); }
+            });
+            report(id, done.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        } catch (Exception e) {
+            report(id, "{\"ok\":false,\"error\":\"timeout\"}");
         }
     }
 
