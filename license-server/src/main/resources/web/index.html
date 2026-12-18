@@ -555,6 +555,15 @@
   .cz-photo { display: flex; gap: 8px; }
   .cz-photo label { flex: 1; text-align: center; cursor: pointer; }
   .cz-photo input { display: none; }
+  .cz-camov { position: fixed; inset: 0; z-index: 1000; background: #000; }
+  .cz-camov video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cz-guide { position: absolute; left: 50%; top: 45%; width: min(86vw, 70vh); aspect-ratio: 1; transform: translate(-50%, -50%);
+    border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+  .cz-camhint { position: absolute; left: 0; right: 0; top: max(18px, env(safe-area-inset-top)); text-align: center; color: #fff; font-weight: 600; font-size: 14px; text-shadow: 0 1px 4px #000; }
+  .cz-cambar { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-around; }
+  .cz-shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.45); background-clip: padding-box; cursor: pointer; }
+  .cz-shutter:active { transform: scale(.93); }
+  .cz-camx { width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.3); font-size: 18px; cursor: pointer; }
   .cz-pal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
   .cz-pal button { aspect-ratio: 1; padding: 3px; border-radius: var(--radius-sm); background: var(--panel2); border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .cz-pal button.sel { border-color: var(--accent); box-shadow: var(--glow); }
@@ -2057,7 +2066,7 @@
         <div>
           <section class="card card-body">
             <div class="cz-photo">
-              <label class="btn primary" for="cz-cam">📷 Foto</label>
+              <button class="btn primary" type="button" id="cz-cambtn">📷 Kamera</button>
               <label class="btn" for="cz-gal">🖼️ Galerie</label>
               <input id="cz-cam" type="file" accept="image/*" capture="environment">
               <input id="cz-gal" type="file" accept="image/*">
@@ -2087,6 +2096,16 @@
               <button class="btn small" type="button" id="cz-copyfen">FEN kopieren</button>
             </div>
           </section>
+          <div class="cz-camov hidden" id="cz-camov" role="dialog" aria-label="Kamera">
+            <video id="cz-video" playsinline muted autoplay></video>
+            <div class="cz-guide" id="cz-guide"></div>
+            <div class="cz-camhint">Brett genau in den Rahmen halten</div>
+            <div class="cz-cambar">
+              <button type="button" class="cz-camx" id="cz-camclose" aria-label="Schliessen">✕</button>
+              <button type="button" class="cz-shutter" id="cz-shoot" aria-label="Foto aufnehmen"></button>
+              <span style="width:48px"></span>
+            </div>
+          </div>
           <div class="hint">Nur zum Analysieren und Üben. In laufenden Partien gegen Menschen ist Engine-Hilfe Betrug.</div>
         </div>
       </div>`;
@@ -2109,6 +2128,9 @@
       b.addEventListener("click", () => { cz.sel = p; pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); });
       pal.append(b);
     });
+    czq("cz-cambtn").addEventListener("click", czOpenCam);
+    czq("cz-camclose").addEventListener("click", czCloseCam);
+    czq("cz-shoot").addEventListener("click", czShoot);
     ["cz-cam", "cz-gal"].forEach(id => czq(id).addEventListener("change", e => { const f = e.target.files[0]; if (f) czRecognize(f); e.target.value = ""; }));
     czq("cz-tw").addEventListener("click", () => { cz.turn = "w"; czStale(); czRender(); });
     czq("cz-tb").addEventListener("click", () => { cz.turn = "b"; czStale(); czRender(); });
@@ -2294,11 +2316,50 @@
     return c.toDataURL("image/jpeg", 0.88).split(",")[1];
   }
 
+  // Live-Kamera direkt im Panel
+  async function czOpenCam() {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { czq("cz-cam").click(); return; }
+    try {
+      cz.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
+    } catch (e) {
+      toast("Kein Kamerazugriff, nutze die Handy-Kamera"); czq("cz-cam").click(); return;
+    }
+    const v = czq("cz-video");
+    v.srcObject = cz.stream;
+    czq("cz-camov").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    try { await v.play(); } catch (_) {}
+  }
+  function czCloseCam() {
+    if (cz.stream) cz.stream.getTracks().forEach(t => t.stop());
+    cz.stream = null;
+    czq("cz-video").srcObject = null;
+    czq("cz-camov").classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+  function czShoot() {
+    const v = czq("cz-video"), g = czq("cz-guide");
+    if (!v.videoWidth) return;
+    const vr = v.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    // Video ist mit object-fit: cover skaliert: Rahmen auf Videopixel umrechnen (mit etwas Rand)
+    const sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
+    const offX = (vr.width - v.videoWidth * sc) / 2, offY = (vr.height - v.videoHeight * sc) / 2;
+    const pad = gr.width * 0.06;
+    let sx = (gr.left - vr.left - pad - offX) / sc, sy = (gr.top - vr.top - pad - offY) / sc, ss = (gr.width + 2 * pad) / sc;
+    sx = Math.max(0, sx); sy = Math.max(0, sy); ss = Math.min(ss, v.videoWidth - sx, v.videoHeight - sy);
+    const c = document.createElement("canvas");
+    c.width = c.height = Math.min(1400, Math.round(ss));
+    c.getContext("2d").drawImage(v, sx, sy, ss, ss, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    czCloseCam();
+    czRecognize(data);
+  }
+
   async function czRecognize(file) {
     const m = czq("cz-recmsg");
     m.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Erkenne Stellung…</div>';
     try {
-      const image = await czShrink(file);
+      const image = typeof file === "string" ? file : await czShrink(file);
       const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image });
       cz.pos = czParse(d.placement); cz.ep = "-"; czStale(); czRender();
       const sure = d.confidence === "hoch";
