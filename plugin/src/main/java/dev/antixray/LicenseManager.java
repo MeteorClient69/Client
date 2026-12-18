@@ -286,7 +286,7 @@ final class LicenseManager {
                 + ",\"maxPlayers\":" + Bukkit.getMaxPlayers()
                 + ",\"pluginVersion\":" + q(plugin.getDescription().getVersion())
                 + ",\"antixrayActive\":" + plugin.isActive()
-                + ",\"adminPanel\":" + plugin.getConfig().getBoolean("admin-panel.enabled", false)
+                + ",\"adminPanel\":" + plugin.getConfig().getBoolean("admin-panel.enabled", true)
                 + ",\"playerNames\":" + playerNamesJson()
                 + "}";
     }

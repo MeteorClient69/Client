@@ -36,7 +36,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
         updateActive();
         license.start();
 
-        if (getConfig().getBoolean("admin-panel.enabled", false) && !license.baseUrl().isEmpty()) {
+        if (getConfig().getBoolean("admin-panel.enabled", true) && !license.baseUrl().isEmpty()) {
             remoteAdmin = new RemoteAdmin(this, license.baseUrl(), license.serverId(), license.http());
             remoteAdmin.start();
         }

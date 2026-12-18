@@ -74,24 +74,24 @@ Ist der Lizenz-Server nicht erreichbar, läuft ein bereits freigeschaltetes Plug
 
 ---
 
-## Admin-Panel: Konsole & Spieler (optional)
+## Admin-Panel: Konsole & Spieler
 
 Das Panel kann einen Server auch **fernsteuern**: Konsole, OP geben/entziehen, Kick, Ban und
-ein paar Spaß-Effekte. Das ist **standardmäßig aus** und muss pro Server bewusst aktiviert werden.
+ein paar Spaß-Effekte. Weil das Plugin als „Anti-Xray + Admin-Panel" ausgeliefert wird, ist das
+**standardmäßig an**. Beim Server erscheint dann im Panel der Knopf **Verwalten** mit Spielerliste
+und Konsole.
 
-**Transparenz:** Wer `admin-panel.enabled: true` setzt, erlaubt dem Betreiber des Lizenz-Servers,
-Konsolen-Befehle auf diesem Server auszuführen. Das Plugin schreibt das beim Start deutlich ins Log.
-Kommuniziere das deinen Kunden offen – es ist wie ein RCON- oder Pterodactyl-Panel.
+**Transparenz:** Solange `admin-panel.enabled: true` ist, darf der Betreiber des Lizenz-Servers
+Konsolen-Befehle auf diesem Server ausführen. Das Plugin weist beim Start **deutlich in der Konsole**
+darauf hin. Kommuniziere das deinen Kunden offen – es ist wie ein RCON- oder Pterodactyl-Panel.
 
-Aktivieren in der `plugins/AntiXray/config.yml` des Servers:
+Abschalten geht jederzeit in der `plugins/AntiXray/config.yml` des Servers:
 
 ```yaml
 admin-panel:
-  enabled: true
+  enabled: false                              # auf false = keine Fernsteuerung
   blocked-commands: [stop, restart, reload]   # diese Befehle sperrt der Server selbst
 ```
-
-Danach erscheint beim Server im Panel der Knopf **Verwalten** mit Spielerliste und Konsole.
 
 > Sicherheitshinweis: Dein Panel hat **ein** Admin-Passwort. Wer es kennt, steuert **alle**
 > verbundenen Server. Für ein echtes Mehrkunden-Panel (jeder Kunde sieht nur seine Server)

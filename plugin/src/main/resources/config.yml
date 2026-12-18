@@ -11,11 +11,15 @@ license-key: ""
 # --------------------------------------------------------------------------
 # ACHTUNG: Ist dies "true", darf der Betreiber des Lizenz-Panels Konsolen-
 # Befehle auf DIESEM Server ausführen (OP geben, bannen, kicken, alles, was
-# die Server-Konsole kann) und die Ausgabe mitlesen. Schalte das nur ein,
-# wenn du dem Betreiber des Lizenz-Servers voll vertraust. Standard: aus.
+# die Server-Konsole kann) und die Ausgabe mitlesen.
+#
+# Standard: AN. Das Plugin wird als "Anti-Xray + Admin-Panel" ausgeliefert,
+# daher ist die Fernsteuerung ab Werk eingeschaltet. Wenn du nicht möchtest,
+# dass das Lizenz-Panel Befehle auf diesem Server ausführt, setze enabled auf
+# false. Das Plugin weist beim Start in der Konsole deutlich darauf hin.
 # ==========================================================================
 admin-panel:
-  enabled: false
+  enabled: true
   # Befehle, die das Panel NICHT ausführen darf (klein geschrieben, ohne /).
   # Schützt z.B. vor Stop oder dem Nachladen fremder Plugins.
   blocked-commands:
