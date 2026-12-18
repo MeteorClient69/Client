@@ -16,6 +16,10 @@ worlds: []
 reveal-radius: 3
 reveal-interval-ticks: 4
 use-protocollib: true
+fake-ores:
+  enabled: true
+  per-chunk: 45
+  max-vein: 4
 environments:
   NORMAL:
     max-y: 80

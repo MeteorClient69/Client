@@ -69,9 +69,9 @@ final class MaskManager {
         UUID playerId = player.getUniqueId();
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            long[] found = ChunkScanner.scan(snaps, chunkX, chunkZ, minY, maxY, env);
-            if (found.length == 0) return;
-            Bukkit.getScheduler().runTask(plugin, () -> applyMask(playerId, world, chunkX, chunkZ, found, env));
+            ChunkScanner.Result res = ChunkScanner.scan(snaps, chunkX, chunkZ, minY, maxY, env);
+            if (res.isEmpty()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> applyMask(playerId, world, chunkX, chunkZ, res, env));
         });
     }
 
@@ -79,7 +79,8 @@ final class MaskManager {
         return world.isChunkLoaded(x, z) ? world.getChunkAt(x, z).getChunkSnapshot(false, false, false) : null;
     }
 
-    private void applyMask(UUID playerId, World world, int chunkX, int chunkZ, long[] found, Settings.Env env) {
+    private void applyMask(UUID playerId, World world, int chunkX, int chunkZ,
+                           ChunkScanner.Result res, Settings.Env env) {
         Player player = Bukkit.getPlayer(playerId);
         if (player == null || !player.getWorld().equals(world)) return;
 
@@ -89,9 +90,10 @@ final class MaskManager {
 
         PlayerMasks pm = masksFor(player);
         Set<Long> set = new HashSet<>();
-        List<BlockState> fakes = new ArrayList<>();
+        List<BlockState> changes = new ArrayList<>();
 
-        for (long key : found) {
+        // Echte Erze verstecken (durch Stein ersetzen).
+        for (long key : res.hide) {
             int x = BlockKey.x(key), y = BlockKey.y(key), z = BlockKey.z(key);
             if (within(x, y, z, px, py, pz, r)) continue; // in der Nähe sichtbar lassen
             Block block = world.getBlockAt(x, y, z);
@@ -99,12 +101,27 @@ final class MaskManager {
             if (!enclosedNow(block, env)) continue;
             BlockState fake = block.getState();
             fake.setBlockData(env.fakeFor(block.getType(), y));
-            fakes.add(fake);
+            changes.add(fake);
             set.add(key);
         }
+
+        // Fake-Erze vortäuschen (Stein -> Erz, nur für diesen Spieler).
+        for (int i = 0; i < res.fake.length; i++) {
+            long key = res.fake[i];
+            int x = BlockKey.x(key), y = BlockKey.y(key), z = BlockKey.z(key);
+            if (within(x, y, z, px, py, pz, r)) continue; // in der Nähe nicht vortäuschen
+            Block block = world.getBlockAt(x, y, z);
+            if (!env.isStoneLike(block.getType())) continue; // hat sich seit dem Scan geändert
+            if (!enclosedNow(block, env)) continue;
+            BlockState fake = block.getState();
+            fake.setBlockData(res.fakeData[i]);
+            changes.add(fake);
+            set.add(key);
+        }
+
         if (set.isEmpty()) return;
         pm.byChunk.put(BlockKey.chunk(chunkX, chunkZ), set);
-        player.sendBlockChanges(fakes);
+        player.sendBlockChanges(changes);
     }
 
     /** Nachprüfung auf dem Haupt-Thread, falls sich seit dem Snapshot etwas geändert hat. */
