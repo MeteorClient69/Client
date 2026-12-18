@@ -105,25 +105,52 @@
   .live.off { color: var(--danger); border-color: var(--danger-line); }
   .live.off i { background: var(--danger); box-shadow: 0 0 9px var(--danger); animation: none; }
 
-  /* Icon-Rail + Work-Split (Dashboard-Layout) */
-  .rail { width: 66px; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 7px;
-    padding: 16px 0; border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--bg2), var(--bg));
-    position: sticky; top: 0; height: 100vh; }
-  .rail-mark { margin-bottom: 10px; }
-  .rail-mark .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
-  .rail-nav { display: flex; flex-direction: column; gap: 6px; }
-  .rail-foot { margin-top: auto; }
-  .railbtn { position: relative; width: 46px; height: 46px; border-radius: 13px; border: 1px solid transparent; background: none;
-    color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: color .15s, background .15s, border-color .15s; }
+  /* Beschriftete Seitenleiste + Work-Split */
+  .rail { width: 240px; flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+    padding: 16px 12px; border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--bg2), var(--bg));
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .rail-mark { display: flex; align-items: center; gap: 11px; padding: 6px 8px 12px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+  .rail-mark .brand-mark { width: 30px; height: 30px; border-radius: 9px; flex: none; }
+  .rail-nav { display: flex; flex-direction: column; gap: 2px; }
+  .rail-sec { font-size: 11px; color: var(--faint); font-weight: 600; padding: 13px 10px 5px; }
+  .rail-foot { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .railbtn { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box; text-align: left;
+    border: 1px solid transparent; border-radius: 9px; padding: 9px 10px; background: none; color: var(--muted); cursor: pointer;
+    font-size: 13.5px; font-weight: 500; transition: color .14s, background .14s, border-color .14s; }
   .railbtn:hover { color: var(--text); background: var(--panel); }
   .railbtn.active { color: var(--text); background: var(--accent-dim); border-color: var(--accent-line); }
-  .railbtn svg { width: 21px; height: 21px; }
-  .railbtn .count { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
-    border-radius: 8px; background: var(--accent); color: #06130d; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
-  .railbtn::after { content: attr(data-tip); position: absolute; left: 56px; top: 50%; transform: translateY(-50%);
-    background: var(--panel3); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
-    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 20; box-shadow: var(--shadow); }
-  .railbtn:hover::after { opacity: 1; }
+  .railbtn svg { width: 18px; height: 18px; flex: none; }
+  .railbtn .rb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .railbtn .count { font-size: 11px; background: rgba(0,0,0,.28); border-radius: 9px; padding: 1px 7px; font-weight: 600; flex: none; }
+  .railbtn.active .count { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .railbtn.ghost { color: var(--faint); border-style: dashed; border-color: var(--line2); font-weight: 500; }
+  .railbtn.ghost:hover { color: var(--muted); background: var(--panel); }
+  .health { padding: 12px 10px 6px; border-top: 1px solid var(--line); margin-top: 8px; }
+  .health-row { margin-bottom: 10px; }
+  .health-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+  .health-top b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .health-bar { height: 5px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+  .health-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+  .railbtn .count.down { background: var(--danger); color: #fff; }
+  .work-head-r { display: flex; align-items: center; gap: 12px; }
+  .search { display: flex; align-items: center; gap: 8px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 10px; padding: 0 12px; height: 40px; width: 280px; color: var(--muted); }
+  .search svg { width: 16px; height: 16px; flex: none; }
+  .search input { flex: 1; background: none; border: 0; outline: none; color: var(--text); font: inherit; min-width: 0; }
+  .search:focus-within { border-color: var(--accent-line); }
+  @media (max-width: 760px) { .search { width: 160px; } }
+  .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .stat .value { font-size: 26px; font-weight: 700; margin: 5px 0 9px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .stat-delta { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat-delta.up { color: var(--accent); }
+  .stat-delta.down { color: var(--danger); }
+  .stat-delta.flat { color: var(--faint); }
+  .spark { width: 100%; height: 30px; display: block; }
+  @media (max-width: 820px) {
+    .rail { width: 64px; align-items: stretch; }
+    .rail-mark .nm, .rail-sec, .railbtn .rb-name, .railbtn .count, .health { display: none; }
+    .railbtn { justify-content: center; padding: 10px; }
+    .rail-mark { justify-content: center; }
+  }
 
   .work { flex: 1; min-width: 0; display: flex; gap: 20px; padding: 26px 28px 44px; align-items: flex-start; }
   .work-main { flex: 1; min-width: 0; }
@@ -537,15 +564,16 @@
 
 <section id="app" class="hidden shell">
   <aside class="rail">
-    <div class="rail-mark"><div class="brand-mark"></div></div>
+    <div class="rail-mark"><div class="brand-mark"></div><span class="nm" id="rail-brand">Niko Web Panel</span></div>
     <nav class="rail-nav" id="cat-rail"></nav>
-    <button class="railbtn ghost" id="cat-add" data-tip="Kategorie hinzufügen" title="Kategorie hinzufügen" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="rail-foot">
-      <button class="railbtn" id="nav-settings" data-tip="Einstellungen" title="Einstellungen" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V15z"/></svg></button>
-      <button class="railbtn" id="logout" data-tip="Abmelden" title="Abmelden" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+      <div class="health" id="health"></div>
+      <button class="railbtn" id="nav-settings" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V15z"/></svg>
+        <span class="rb-name">Einstellungen</span></button>
+      <button class="railbtn" id="logout" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        <span class="rb-name">Abmelden</span></button>
     </div>
   </aside>
 
@@ -556,7 +584,13 @@
           <div class="work-kicker" id="brand-name">Niko Web Panel</div>
           <h1 class="work-title" id="page-title">AntiXray</h1>
         </div>
-        <div class="work-tools" id="cat-tools"></div>
+        <div class="work-head-r">
+          <label class="search" id="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="search" placeholder="Server oder Key suchen…" autocomplete="off">
+          </label>
+          <div class="work-tools" id="cat-tools"></div>
+        </div>
       </div>
 
     <div id="view-antixray">
@@ -698,11 +732,7 @@
           <input type="checkbox" id="global-switch"><span></span>
         </label>
       </div>
-      <div class="aside-stats">
-        <div class="stat"><div class="label">Server online</div><div class="value" id="st-servers">–</div></div>
-        <div class="stat"><div class="label">Spieler online</div><div class="value" id="st-players">–</div></div>
-        <div class="stat"><div class="label">Keys</div><div class="value" id="st-keys">–</div></div>
-      </div>
+      <div class="aside-stats" id="aside-stats"></div>
     </aside>
   </div>
 </section>
@@ -785,9 +815,6 @@
       ? "Alle Server mit gültigem Key dürfen AntiXray nutzen."
       : "Auf keinem Server läuft AntiXray. Server mit Live-Verbindung schalten sofort ab.";
 
-    $("#st-servers").textContent = s.stats.serversOnline;
-    $("#st-players").textContent = s.stats.players;
-    $("#st-keys").textContent = s.stats.keys;
     const sc = (sel, n) => { const e = $(sel); if (e) { e.textContent = n; e.style.display = n > 0 ? "" : "none"; } };
     sc("#c-keys", s.keys.length);
     sc("#c-servers", s.servers.filter(x => x.online).length);
@@ -797,7 +824,10 @@
     renderEvents(s);
     renderSettings(s);
     if (!appLoaded) { loadApp(s); appLoaded = true; }
+    pushHist(s);
     renderRail();
+    renderHealth();
+    renderStats(s);
     renderCatManage();
     renderTwoFa();
     if (curView === "monitor") {
@@ -807,9 +837,12 @@
     if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
   }
 
+  let searchQ = "";
   function renderServers(s) {
     const only = $("#only-online").checked;
+    const q = searchQ;
     const list = s.servers.filter(x => !only || x.online)
+      .filter(x => !q || (((x.ip || "") + " " + (x.key || "") + " " + (x.motd || "")).toLowerCase().includes(q)))
       .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
     const body = $("#servers-body");
     body.replaceChildren();
@@ -861,7 +894,8 @@
       body.append(el("tr", {}, el("td", { colspan: 6, class: "empty" }, "Noch keine Keys. Oben einen erstellen.")));
       return;
     }
-    const keys = [...s.keys].sort((a, b) => b.createdAt - a.createdAt);
+    const q = searchQ;
+    const keys = [...s.keys].filter(k => !q || (((k.name || "") + " " + (k.key || "")).toLowerCase().includes(q))).sort((a, b) => b.createdAt - a.createdAt);
     for (const k of keys) {
       let st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
       body.append(el("tr", {},
@@ -930,6 +964,7 @@
     const a = $("#login-title"); if (a) a.textContent = n;
     const b = $("#brand-name"); if (b) b.textContent = n;
     const h = $("#hero-brand"); if (h) h.textContent = n;
+    const rb = $("#rail-brand"); if (rb) rb.textContent = n;
   }
   function cacheTheme() { try { localStorage.setItem("ngp_theme", JSON.stringify(theme)); } catch (_) {} }
   function fillThemeControls() {
@@ -1752,36 +1787,115 @@
     appSaveT = setTimeout(() => api("/api/admin/settings", { appData: JSON.stringify(app) }).catch(() => {}), 600);
   }
 
-  function railItems() {
-    const cats = ((state && state.categories) || []).map(c => ({ id: "cat:" + c.id, name: c.name, icon: svgTag }));
-    const all = MODULES.concat(cats);
+  function ordered(items) {
     const order = (app && app.order) || [];
-    return all.map((it, i) => ({ it, k: order.indexOf(it.id) < 0 ? 1000 + i : order.indexOf(it.id) }))
-              .sort((a, b) => a.k - b.k).map(x => x.it);
+    return items.map((it, i) => ({ it, k: order.indexOf(it.id) < 0 ? 1000 + i : order.indexOf(it.id) }))
+                .sort((a, b) => a.k - b.k).map(x => x.it);
   }
+  const moduleIds = () => MODULES.map(m => m.id);
+  function moduleBadge(id) {
+    if (id === "antixray") { const n = ((state && state.servers) || []).filter(x => x.online).length; return n ? String(n) : ""; }
+    if (id === "monitor") { const d = ((state && state.monitors) || []).filter(m => m.status === "down").length; return d ? String(d) : ""; }
+    if (id === "links") { const n = (app.links || []).length; return n ? String(n) : ""; }
+    return "";
+  }
+  function railRow(it, grp) {
+    const b = el("button", { type: "button", class: "railbtn" + (curView === it.id ? " active" : ""), draggable: "true", onclick: () => selectView(it.id) });
+    b.innerHTML = it.icon;
+    b.append(el("span", { class: "rb-name" }, it.name));
+    const badge = grp === "mod" ? moduleBadge(it.id) : "";
+    if (badge) { const down = it.id === "monitor"; b.append(el("span", { class: "count" + (down ? " down" : "") }, badge)); }
+    b.dataset.grp = grp;
+    b.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); b.classList.add("dragging"); });
+    b.addEventListener("dragend", () => b.classList.remove("dragging"));
+    b.addEventListener("dragover", e => { e.preventDefault(); b.classList.add("drop-to"); });
+    b.addEventListener("dragleave", () => b.classList.remove("drop-to"));
+    b.addEventListener("drop", e => { e.preventDefault(); b.classList.remove("drop-to"); reorderRail(e.dataTransfer.getData("text/plain"), it.id, grp); });
+    return b;
+  }
+  const addSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>';
   function renderRail() {
     const rail = $("#cat-rail"); if (!rail) return;
-    const items = railItems();
-    const sig = items.map(i => i.id + ":" + i.name).join("|") + "#" + curView;
+    const mods = ordered(MODULES.slice());
+    const cats = ordered(((state && state.categories) || []).map(c => ({ id: "cat:" + c.id, name: c.name, icon: svgTag })));
+    const sig = mods.map(m => m.id + moduleBadge(m.id)).join("|") + "~" + cats.map(c => c.id + ":" + c.name).join("|") + "#" + curView;
     if (sig === lastRailSig) return; lastRailSig = sig;
-    rail.replaceChildren(...items.map(it => {
-      const b = el("button", { type: "button", class: "railbtn" + (curView === it.id ? " active" : ""),
-        "data-tip": it.name, title: it.name, draggable: "true", onclick: () => selectView(it.id) });
-      b.innerHTML = it.icon;
-      b.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", it.id); e.dataTransfer.effectAllowed = "move"; b.classList.add("dragging"); });
-      b.addEventListener("dragend", () => b.classList.remove("dragging"));
-      b.addEventListener("dragover", e => { e.preventDefault(); b.classList.add("drop-to"); });
-      b.addEventListener("dragleave", () => b.classList.remove("drop-to"));
-      b.addEventListener("drop", e => { e.preventDefault(); b.classList.remove("drop-to"); reorderRail(e.dataTransfer.getData("text/plain"), it.id); });
-      return b;
-    }));
+    const frag = [el("div", { class: "rail-sec" }, "Module")];
+    mods.forEach(it => frag.push(railRow(it, "mod")));
+    frag.push(el("div", { class: "rail-sec" }, "Kategorien"));
+    cats.forEach(it => frag.push(railRow(it, "cat")));
+    const add = el("button", { class: "railbtn ghost", type: "button", onclick: promptNewCategory });
+    add.innerHTML = addSvg; add.append(el("span", { class: "rb-name" }, "Kategorie hinzufügen"));
+    frag.push(add);
+    rail.replaceChildren(...frag);
   }
-  function reorderRail(fromId, toId) {
+  function reorderRail(fromId, toId, grp) {
     if (!fromId || fromId === toId) return;
-    let ids = railItems().map(i => i.id).filter(x => x !== fromId);
-    const idx = ids.indexOf(toId);
-    ids.splice(idx < 0 ? ids.length : idx, 0, fromId);
-    app.order = ids; saveApp(); lastRailSig = ""; renderRail();
+    const sameGrp = (moduleIds().includes(fromId) === moduleIds().includes(toId));
+    if (!sameGrp) return;  // nur innerhalb der Gruppe (Module/Kategorien) umsortieren
+    const group = grp === "mod" ? ordered(MODULES.slice()).map(i => i.id)
+                                : ordered(((state && state.categories) || []).map(c => ({ id: "cat:" + c.id }))).map(i => i.id);
+    let g = group.filter(x => x !== fromId);
+    const idx = g.indexOf(toId);
+    g.splice(idx < 0 ? g.length : idx, 0, fromId);
+    const other = (app.order || []).filter(x => !group.includes(x));
+    app.order = moduleIds().includes(fromId) ? g.concat(other) : other.concat(g);
+    saveApp(); lastRailSig = ""; renderRail();
+  }
+  function promptNewCategory() {
+    const name = (window.prompt("Name der neuen Kategorie:") || "").trim();
+    if (name) createCategory(name);
+  }
+  function renderHealth() {
+    const box = $("#health"); if (!box) return;
+    const h = (state && state.health) || null;
+    if (!h) { box.replaceChildren(); return; }
+    const cpu = h.sys >= 0 ? h.sys : (h.cpu >= 0 ? h.cpu : 0);
+    const ramFrac = h.ramMaxMb ? h.ramUsedMb / h.ramMaxMb : 0;
+    const col = (f) => f < 0.7 ? "var(--accent)" : f < 0.9 ? "var(--warn)" : "var(--danger)";
+    const bar = (label, frac, right, color) => el("div", { class: "health-row" },
+      el("div", { class: "health-top" }, el("span", {}, label), el("b", {}, right)),
+      el("div", { class: "health-bar" }, el("div", { class: "health-fill", style: "width:" + Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%;background:" + color })));
+    box.replaceChildren(
+      bar("CPU", cpu, cpu >= 0 ? Math.round(cpu * 100) + "%" : "–", col(cpu)),
+      bar("RAM", ramFrac, h.ramUsedMb + " / " + h.ramMaxMb + " MB", col(ramFrac)));
+  }
+
+  // Kurzer Verlauf der Kennzahlen für die Sparklines
+  const hist = { servers: [], players: [], keys: [] };
+  function pushHist(s) {
+    const add = (arr, v) => { arr.push(v || 0); if (arr.length > 24) arr.shift(); };
+    add(hist.servers, s.stats.serversOnline); add(hist.players, s.stats.players); add(hist.keys, s.stats.keys);
+  }
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function sparkSvg(data, color) {
+    const w = 120, h = 30, n = data.length;
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("class", "spark"); svg.setAttribute("preserveAspectRatio", "none");
+    if (n < 2) return svg;
+    const min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
+    const pts = data.map((v, i) => [(i / (n - 1)) * w, h - ((v - min) / span) * (h - 5) - 2.5]);
+    const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const area = "M0 " + h + " " + pts.map(p => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ") + " L" + w + " " + h + " Z";
+    const ap = document.createElementNS(SVGNS, "path"); ap.setAttribute("d", area); ap.setAttribute("fill", color); ap.setAttribute("opacity", ".12"); svg.append(ap);
+    const lp = document.createElementNS(SVGNS, "path"); lp.setAttribute("d", line); lp.setAttribute("fill", "none"); lp.setAttribute("stroke", color); lp.setAttribute("stroke-width", "1.6"); lp.setAttribute("stroke-linejoin", "round"); lp.setAttribute("stroke-linecap", "round"); svg.append(lp);
+    return svg;
+  }
+  function renderStats(s) {
+    const box = $("#aside-stats"); if (!box) return;
+    const cards = [
+      { k: "Server online", v: s.stats.serversOnline, h: hist.servers, c: "var(--accent)" },
+      { k: "Spieler online", v: s.stats.players, h: hist.players, c: "var(--accent2)" },
+      { k: "Keys", v: s.stats.keys, h: hist.keys, c: "var(--warn)" }
+    ];
+    box.replaceChildren(...cards.map(cd => {
+      const d = cd.h.length >= 2 ? cd.h[cd.h.length - 1] - cd.h[0] : 0;
+      const delta = el("span", { class: "stat-delta " + (d > 0 ? "up" : d < 0 ? "down" : "flat") }, (d > 0 ? "+" : d < 0 ? "\u2212" : "\u00B1") + Math.abs(d));
+      return el("div", { class: "stat" },
+        el("div", { class: "stat-top" }, el("span", { class: "label" }, cd.k), delta),
+        el("div", { class: "value" }, String(cd.v)),
+        sparkSvg(cd.h, cd.c));
+    }));
   }
 
   const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", settings: "Einstellungen" };
@@ -1792,6 +1906,7 @@
       const e = $("#view-" + v); if (e) e.classList.toggle("hidden", v !== (isCat ? "cat" : view));
     });
     $("#aside").classList.toggle("hidden", view !== "antixray");
+    $("#search-wrap").classList.toggle("hidden", view !== "antixray");
     $("#nav-settings").classList.toggle("active", view === "settings");
     const tools = $("#cat-tools"); tools.replaceChildren();
     const pt = $("#page-title");
@@ -1865,10 +1980,6 @@
       if (curView === "cat:" + id) selectView("antixray"); toast("Kategorie gelöscht.");
     } catch (e) { toast(e.message); }
   }
-  $("#cat-add").addEventListener("click", () => {
-    const name = (window.prompt("Name der neuen Kategorie:") || "").trim();
-    if (name) createCategory(name);
-  });
   const catCreateForm = $("#cat-create");
   if (catCreateForm) catCreateForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -2032,6 +2143,7 @@
     catch (e) { toast(e.message); }
   }
   $("#only-online").addEventListener("change", () => state && renderServers(state));
+  $("#search").addEventListener("input", (e) => { searchQ = e.target.value.trim().toLowerCase(); if (state) { renderServers(state); renderKeys(state); } });
 
   $("#global-switch").addEventListener("change", (ev) => {
     const on = ev.target.checked;

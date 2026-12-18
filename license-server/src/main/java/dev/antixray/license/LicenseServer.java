@@ -598,6 +598,22 @@ public final class LicenseServer {
         }
     }
 
+    private Map<String, Object> hostHealth() {
+        Runtime rt = Runtime.getRuntime();
+        long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+        long maxMb = rt.maxMemory() / (1024 * 1024);
+        double cpu = -1, sys = -1;
+        try {
+            java.lang.management.OperatingSystemMXBean b = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+            if (b instanceof com.sun.management.OperatingSystemMXBean os) { cpu = os.getProcessCpuLoad(); sys = os.getCpuLoad(); }
+        } catch (Throwable ignored) {}
+        Map<String, Object> h = new LinkedHashMap<>();
+        h.put("cpu", cpu); h.put("sys", sys);
+        h.put("ramUsedMb", usedMb); h.put("ramMaxMb", maxMb);
+        h.put("cores", rt.availableProcessors());
+        return h;
+    }
+
     private String brandForOtp() {
         String b;
         synchronized (store) { b = store.brandName; }
@@ -846,6 +862,7 @@ public final class LicenseServer {
             settings.put("theme", store.theme);
             settings.put("twoFactor", store.totpEnabled);
             settings.put("appData", store.appData);
+            m.put("health", hostHealth());
             List<Object> cats = new ArrayList<>();
             for (Store.Category c : store.categories) cats.add(c.toJson());
             m.put("categories", cats);
