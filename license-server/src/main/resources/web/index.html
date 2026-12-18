@@ -2085,7 +2085,7 @@
           <section class="card card-body">
             <div class="cz-photo">
               <button class="btn primary" type="button" id="cz-livebtn">🎯 Live</button>
-              <button class="btn" type="button" id="cz-cambtn">📷 Foto</button>
+              <label class="btn" for="cz-cam">📷 Foto</label>
               <label class="btn" for="cz-gal">🖼️ Galerie</label>
               <input id="cz-cam" type="file" accept="image/*" capture="environment">
               <input id="cz-gal" type="file" accept="image/*">
@@ -2153,7 +2153,7 @@
       b.addEventListener("click", () => { cz.sel = p; pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); });
       pal.append(b);
     });
-    czq("cz-cambtn").addEventListener("click", () => czOpenCam(false));
+    document.body.append(czq("cz-camov"));
     czq("cz-livebtn").addEventListener("click", () => czOpenCam(true));
     czq("cz-rescan").addEventListener("click", () => { cz.live.paused = false; czLiveScan(); });
     czq("cz-liveturn").addEventListener("click", () => { cz.turn = cz.turn === "w" ? "b" : "w"; czRender(); czLiveAnalyze(); });
@@ -2357,14 +2357,35 @@
     document.querySelectorAll(".cz-levels button").forEach(x => x.classList.toggle("on-active", x.dataset.lv === id));
   }
 
+  function czCamError(text) {
+    czq("cz-recmsg").replaceChildren(el("div", { class: "cz-msg err" }, text));
+    czq("cz-recmsg").scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
   async function czOpenCam(live) {
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { czq("cz-cam").click(); return; }
-    try {
-      cz.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
-    } catch (e) {
-      toast("Kein Kamerazugriff, nutze die Handy-Kamera"); czq("cz-cam").click(); return;
+    if (!window.isSecureContext) { czCamError("Die Kamera geht nur über https://niko-panel.ch (nicht http)."); return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      czCamError("Dieser Browser erlaubt keine Live-Kamera. Öffne niko-panel.ch direkt in Safari (nicht in einer App wie Discord oder Instagram)."); return;
     }
+    const btn = czq("cz-livebtn"); btn.disabled = true; btn.innerHTML = '<span class="cz-spin"></span> Kamera…';
+    try {
+      try {
+        cz.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
+      } catch (e1) {
+        if (e1 && e1.name === "NotAllowedError") throw e1;
+        cz.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });   // einfachere Anfrage als Rückfall
+      }
+    } catch (e) {
+      const n = e && e.name;
+      czCamError(n === "NotAllowedError"
+        ? "Kamera blockiert. iPhone: Einstellungen > Safari > Kamera > Erlauben, oder in Safari auf „aA“ > Website-Einstellungen > Kamera. Danach Seite neu laden."
+        : n === "NotFoundError" ? "Keine Kamera gefunden."
+        : n === "NotReadableError" ? "Die Kamera wird gerade von einer anderen App benutzt. Schliesse sie und versuche es nochmal."
+        : "Kamera konnte nicht gestartet werden (" + (n || e) + ").");
+      return;
+    } finally { btn.disabled = false; btn.textContent = "🎯 Live"; }
     const v = czq("cz-video");
+    v.muted = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
     v.srcObject = cz.stream;
     czq("cz-camov").classList.remove("hidden");
     document.body.style.overflow = "hidden";

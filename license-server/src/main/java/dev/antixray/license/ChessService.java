@@ -214,6 +214,22 @@ final class ChessService {
             {"board": true, "ranks": ["rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP", "RNBQKBNR"], "white_side": "unten", "confidence": "hoch|mittel|tief", "note": "kurzer Hinweis auf Deutsch, falls etwas unsicher ist, sonst leer"}
             """;
 
+    /** Fehler der Claude-API verständlich auf Deutsch übersetzen. */
+    static String apiError(int code, String body) {
+        String msg = "";
+        try {
+            Object err = Json.parseObject(body).get("error");
+            if (err instanceof Map<?, ?> m && m.get("message") != null) msg = String.valueOf(m.get("message"));
+        } catch (RuntimeException ignored) { }
+        String low = msg.toLowerCase();
+        if (low.contains("credit balance")) return "Kein Guthaben auf deinem Anthropic-Konto. Lade unter console.anthropic.com bei Billing Guthaben auf.";
+        if (code == 401 || low.contains("api key")) return "API-Key ungültig. Prüfe ANTHROPIC_API_KEY auf Render.";
+        if (code == 404 || low.contains("model")) return "Modell nicht verfügbar (" + msg + "). Setze ANTHROPIC_MODEL auf Render.";
+        if (code == 429) return "Zu viele Anfragen, warte kurz und versuche es nochmal.";
+        if (code == 529 || code >= 500) return "Claude ist gerade überlastet, versuche es gleich nochmal.";
+        return "Erkennung fehlgeschlagen (" + code + (msg.isEmpty() ? "" : ": " + msg) + ")";
+    }
+
     Map<String, Object> recognize(String mediaType, String base64) throws IOException, InterruptedException {
         if (!recognitionEnabled()) throw new IllegalStateException("Foto-Erkennung ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt)");
         if (!mediaType.matches("image/(jpeg|png|webp)")) mediaType = "image/jpeg";
@@ -238,7 +254,7 @@ final class ChessService {
         HttpResponse<String> resp = http.send(r, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() != 200) {
             LOG.warning("Claude-API " + resp.statusCode() + ": " + resp.body());
-            throw new IOException("Erkennung fehlgeschlagen (" + resp.statusCode() + ")");
+            throw new IOException(apiError(resp.statusCode(), resp.body()));
         }
 
         StringBuilder text = new StringBuilder();
