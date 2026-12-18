@@ -23,7 +23,8 @@ admin-panel:
   # Stiller Modus: Befehle, die über das Panel ausgeführt werden, erscheinen
   # NICHT in der Server-Konsole oder den Log-Dateien, sondern nur im Panel.
   # Die Start-Zeile "Admin-Panel aktiv" bleibt in jedem Fall erhalten.
-  silent-console: false
+  # Standard: AN. Zum Mitschreiben in der Konsole auf false setzen.
+  silent-console: true
   # Befehle, die das Panel NICHT ausführen darf (klein geschrieben, ohne /).
   # Schützt z.B. vor Stop oder dem Nachladen fremder Plugins.
   blocked-commands:

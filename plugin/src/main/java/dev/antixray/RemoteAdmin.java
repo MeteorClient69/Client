@@ -100,7 +100,7 @@ final class RemoteAdmin {
         // über einen kurzzeitigen Log4j-Appender aus dem Server-Log ab.
         // Stiller Modus: Panel-Befehle werden während der Ausführung nicht in die
         // Server-Konsole/Logs geschrieben, nur ins Panel. Start-Hinweis bleibt.
-        boolean silent = plugin.getConfig().getBoolean("admin-panel.silent-console", false);
+        boolean silent = plugin.getConfig().getBoolean("admin-panel.silent-console", true);
         if (silent) gate.ensureInstalled();
         CompletableFuture<String> done = new CompletableFuture<>();
         LogCapture cap = LogCapture.attach();
