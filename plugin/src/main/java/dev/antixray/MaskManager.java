@@ -53,7 +53,7 @@ final class MaskManager {
     /** Ein Chunk wurde (vermutlich) an den Spieler gesendet: Erze darin maskieren. */
     void maskChunk(Player player, World world, int chunkX, int chunkZ) {
         if (!player.isOnline() || !player.getWorld().equals(world)) return;
-        if (player.hasPermission("antixray.bypass")) return;
+        if (player.hasPermission("antixray.bypass") || plugin.isBypassed(player.getName())) return;
         Settings.Env env = plugin.settings().forWorld(world);
         if (env == null || !world.isChunkLoaded(chunkX, chunkZ)) return;
 

@@ -118,6 +118,28 @@
   .note { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
   .note.warn { border-color: #5a4a26; background: var(--warn-dim); }
 
+  #modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 15; display: grid; place-items: center; padding: 20px; }
+  #modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: 100%; max-width: 440px; max-height: 80vh; overflow: auto; padding: 20px; }
+  #modal h3 { margin: 0 0 4px; }
+  #modal .muted { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  #modal .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  #modal .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 20px; padding: 3px 6px 3px 11px; }
+  #modal .chip button { background: none; border: 0; color: var(--danger); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+  #modal .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  #modal.wide { max-width: 720px; }
+  .mg-section { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+  .mg-section h4 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .mg-players { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow: auto; }
+  .mg-player { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .mg-player .nm { flex: 1; font-weight: 500; }
+  .mg-player .actions { flex-wrap: wrap; justify-content: flex-end; }
+  .mg-player select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font-size: 12px; }
+  .console { background: #0a0c0e; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; height: 200px; overflow: auto;
+    font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: #cfe8d8; }
+  .console .cmd { color: var(--accent); }
+  .console .err { color: var(--danger); }
+  .console-row { display: flex; gap: 8px; margin-top: 8px; }
+  .console-row input { font-family: var(--mono); }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel2);
     border: 1px solid var(--line); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: 1; }
@@ -248,6 +270,7 @@
   </main>
 </section>
 
+<div id="modal-backdrop" class="hidden"><div id="modal"></div></div>
 <div id="toast"></div>
 
 <script>
@@ -255,6 +278,7 @@
   const $ = (s) => document.querySelector(s);
   let token = localStorage.getItem("ax_token") || "";
   let state = null;
+  let bypassRepaint = null;
   let pollTimer = null;
   let failures = 0;
 
@@ -334,6 +358,7 @@
     renderKeys(s);
     renderEvents(s);
     renderSettings(s);
+    if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
   }
 
   function renderServers(s) {
@@ -361,6 +386,10 @@
         el("td", {}, el("span", { class: "badge " + st[1] }, st[0])),
         el("td", { class: "hide-sm" }, ago(x.lastSeen)),
         el("td", { class: "right" }, el("span", { class: "actions" },
+          x.online && x.adminPanel
+            ? el("button", { class: "btn small", title: "Konsole und Spieler dieses Servers verwalten",
+                onclick: () => openManage(x) }, "Verwalten")
+            : null,
           x.lastStatus === "invalid" && /^[A-Za-z0-9-]{4,64}$/.test(x.key || "") && !s.keys.some(k => k.key === x.key)
             ? el("button", { class: "btn small", title: "Den Key, den dieser Server sendet, als gültigen Key anlegen",
                 onclick: () => act(() => api("/api/admin/servers/" + enc(x.serverId) + "/adopt", {}), "Key übernommen") }, "Key übernehmen")
@@ -393,6 +422,8 @@
           el("div", { class: "sub" }, (k.maxServers ? "max. " + k.maxServers : "unbegrenzt") + " · " + k.serversTotal + " gesamt")),
         el("td", { class: "hide-sm" }, k.expiresAt ? fmtDate(k.expiresAt) : "nie"),
         el("td", { class: "right" }, el("span", { class: "actions" },
+          el("button", { class: "btn small", title: "AntiXray für einzelne Spieler aus-/anschalten",
+            onclick: () => openBypass(k) }, "Spieler" + (k.bypass && k.bypass.length ? " (" + k.bypass.length + ")" : "")),
           el("button", { class: "btn small", title: "Plugin-JAR mit diesem Key herunterladen",
             onclick: () => download(k.key) }, "JAR"),
           k.active
@@ -428,6 +459,120 @@
     } else {
       n.className = "note"; n.textContent = "Daten werden auf der Disk des Servers gespeichert (/data). Wichtig: Auf Render nur mit Persistent Disk dauerhaft, sonst gehen Keys bei einem Neustart verloren.";
     }
+  }
+
+  // ---------------------------------------------------------------- Modal + Bypass
+  function closeModal() { $("#modal-backdrop").classList.add("hidden"); $("#modal").replaceChildren(); $("#modal").classList.remove("wide"); bypassRepaint = null; }
+  $("#modal-backdrop").addEventListener("click", (e) => { if (e.target.id === "modal-backdrop") closeModal(); });
+
+  function openBypass(k) {
+    const current = () => (state.keys.find(x => x.key === k.key) || k);
+    const m = $("#modal");
+    function paint() {
+      const kk = current();
+      const chips = (kk.bypass || []).length
+        ? el("div", { class: "chips" }, (kk.bypass || []).map(name =>
+            el("span", { class: "chip" }, name,
+              el("button", { title: "Wieder anschalten",
+                onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/bypass", { remove: name })) }, "×"))))
+        : el("div", { class: "muted" }, "Für keinen Spieler deaktiviert.");
+      m.replaceChildren(
+        el("h3", {}, "AntiXray pro Spieler"),
+        el("div", { class: "muted" }, "Spieler hier sehen auf \"" + (kk.name || kk.key) + "\" alle Erze. Minecraft-Name, Groß/Klein egal."),
+        chips,
+        el("form", { class: "inline", onsubmit: (e) => {
+          e.preventDefault();
+          const inp = e.target.querySelector("input");
+          const name = inp.value.trim();
+          if (name) act(() => api("/api/admin/keys/" + enc(k.key) + "/bypass", { add: name }));
+          inp.value = "";
+        } },
+          el("input", { type: "text", placeholder: "Spielername", maxlength: 16 }),
+          el("button", { class: "btn primary", type: "submit" }, "Deaktivieren")),
+        el("div", { class: "modal-actions" }, el("button", { class: "btn", onclick: closeModal }, "Schließen"))
+      );
+      m.querySelector("input").focus();
+    }
+    bypassRepaint = paint;
+    paint();
+    $("#modal-backdrop").classList.remove("hidden");
+  }
+
+  // ---------------------------------------------------------------- Verwalten (Konsole + Spieler)
+  const EFFECTS = {
+    "Übelkeit": "effect give %p minecraft:nausea 15 0",
+    "Leuchten": "effect give %p minecraft:glowing 60 0",
+    "Blindheit": "effect give %p minecraft:blindness 8 0",
+    "Langsamkeit": "effect give %p minecraft:slowness 15 2",
+    "Kurz schweben": "effect give %p minecraft:levitation 4 1",
+    "Effekte löschen": "effect clear %p"
+  };
+
+  function openManage(x) {
+    bypassRepaint = null;
+    const m = $("#modal");
+    m.classList.add("wide");
+    const sid = x.serverId;
+    let consoleEl;
+
+    const runCmd = async (cmd, echo) => {
+      line(echo || cmd, "cmd");
+      try {
+        const r = await api("/api/admin/servers/" + enc(sid) + "/exec", { command: cmd });
+        if (r.output) line(r.output);
+      } catch (e) { line(e.message, "err"); }
+    };
+    const line = (text, cls) => {
+      const d = el("div", cls ? { class: cls } : {}, (cls === "cmd" ? "> " : "") + text);
+      consoleEl.append(d); consoleEl.scrollTop = consoleEl.scrollHeight;
+    };
+
+    const players = (x.playerNames || []);
+    const playerRows = players.length
+      ? players.map(name => el("div", { class: "mg-player" },
+          el("span", { class: "nm" }, name),
+          el("span", { class: "actions" },
+            el("button", { class: "btn small", title: "OP geben", onclick: () => runCmd("op " + name) }, "OP"),
+            el("button", { class: "btn small", title: "OP entziehen", onclick: () => runCmd("deop " + name) }, "DeOP"),
+            el("button", { class: "btn small", onclick: () => runCmd("kick " + name) }, "Kick"),
+            el("button", { class: "btn small danger", onclick: () => { if (confirm(name + " bannen?")) runCmd("ban " + name); } }, "Ban"),
+            (() => {
+              const sel = el("select", { title: "Effekt auf " + name },
+                el("option", { value: "" }, "Spaß …"),
+                ...Object.keys(EFFECTS).map(k => el("option", { value: k }, k)));
+              sel.addEventListener("change", () => { if (sel.value) { runCmd(EFFECTS[sel.value].replaceAll("%p", name)); sel.value = ""; } });
+              return sel;
+            })()
+          )))
+      : [el("div", { class: "muted" }, "Gerade niemand online.")];
+
+    m.replaceChildren(
+      el("h3", {}, "Verwalten: " + x.ip + (x.port ? ":" + x.port : "")),
+      el("div", { class: "muted" }, "Befehle laufen als Konsole auf diesem Server."),
+
+      el("div", { class: "mg-section" },
+        el("h4", {}, "Spieler online (" + players.length + ")"),
+        el("div", { class: "mg-players" }, playerRows)),
+
+      el("div", { class: "mg-section" },
+        el("h4", {}, "Konsole"),
+        consoleEl = el("div", { class: "console" }),
+        el("form", { class: "console-row", onsubmit: (e) => {
+          e.preventDefault();
+          const inp = e.target.querySelector("input");
+          const cmd = inp.value.trim();
+          if (cmd) { runCmd(cmd); inp.value = ""; }
+        } },
+          el("input", { type: "text", placeholder: "Befehl, z.B. say Hallo oder time set day", autocomplete: "off" }),
+          el("button", { class: "btn primary", type: "submit" }, "Senden"))),
+
+      el("div", { class: "modal-actions" },
+        el("button", { class: "btn", onclick: () => { runCmd("list"); } }, "Spielerliste"),
+        el("button", { class: "btn", onclick: () => { m.classList.remove("wide"); closeModal(); } }, "Schließen"))
+    );
+    line("Verbunden. Gib einen Befehl ein.", "cmd");
+    m.querySelector(".console-row input").focus();
+    $("#modal-backdrop").classList.remove("hidden");
   }
 
   function download(key) {

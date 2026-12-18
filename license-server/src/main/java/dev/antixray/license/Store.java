@@ -37,6 +37,8 @@ final class Store {
         long createdAt;
         long expiresAt;   // 0 = nie
         int maxServers;   // 0 = unbegrenzt
+        /** Spieler (klein geschrieben), bei denen AntiXray aus ist (sie sehen alle Erze). */
+        final java.util.LinkedHashSet<String> bypass = new java.util.LinkedHashSet<>();
 
         Map<String, Object> toJson() {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -46,6 +48,7 @@ final class Store {
             m.put("createdAt", createdAt);
             m.put("expiresAt", expiresAt);
             m.put("maxServers", maxServers);
+            m.put("bypass", new ArrayList<>(bypass));
             return m;
         }
 
@@ -57,6 +60,9 @@ final class Store {
             k.createdAt = Json.num(m, "createdAt", 0);
             k.expiresAt = Json.num(m, "expiresAt", 0);
             k.maxServers = (int) Json.num(m, "maxServers", 0);
+            if (m.get("bypass") instanceof List<?> l) {
+                for (Object o : l) if (o instanceof String bp && !bp.isBlank()) k.bypass.add(bp.toLowerCase());
+            }
             return k;
         }
     }
@@ -77,6 +83,8 @@ final class Store {
         long firstSeen;
         long lastSeen;
         String lastStatus = "";
+        boolean adminPanel;
+        final List<String> playerNames = new ArrayList<>();
 
         boolean online(long now) {
             return now - lastSeen < ONLINE_MILLIS;
@@ -99,6 +107,8 @@ final class Store {
             m.put("firstSeen", firstSeen);
             m.put("lastSeen", lastSeen);
             m.put("lastStatus", lastStatus);
+            m.put("adminPanel", adminPanel);
+            m.put("playerNames", new ArrayList<>(playerNames));
             return m;
         }
 
@@ -119,6 +129,10 @@ final class Store {
             s.firstSeen = Json.num(m, "firstSeen", 0);
             s.lastSeen = Json.num(m, "lastSeen", 0);
             s.lastStatus = Json.str(m, "lastStatus", "");
+            s.adminPanel = Json.bool(m, "adminPanel", false);
+            if (m.get("playerNames") instanceof List<?> l) {
+                for (Object o : l) if (o instanceof String ps) s.playerNames.add(ps);
+            }
             return s;
         }
     }

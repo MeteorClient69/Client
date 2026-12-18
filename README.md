@@ -47,6 +47,8 @@ Oder mit Docker: `docker build -t antixray-license . && docker run -p 8080:8080 
 * **Keys**: Key erstellen (Name, max. Anzahl Server, Laufzeit), **deaktivieren**, löschen.
   **JAR** lädt eine fertige Plugin-Datei herunter, in der die Panel-Adresse und der Key schon
   eingebaut sind. Der Kunde legt sie nur noch in `plugins/`.
+* **Spieler** (Knopf bei jedem Key): AntiXray für einzelne Minecraft-Namen abschalten – diese
+  Spieler sehen dann alle Erze.
 * **Verlauf**: was wann passiert ist (neue Server, Sperren, Statuswechsel).
 * **Einstellungen**: öffentliche Adresse und Prüf-Intervall.
 
@@ -71,6 +73,29 @@ Ist der Lizenz-Server nicht erreichbar, läuft ein bereits freigeschaltetes Plug
 6 Stunden weiter. Ein Server ohne erfolgreiche Prüfung bleibt inaktiv.
 
 ---
+
+## Admin-Panel: Konsole & Spieler (optional)
+
+Das Panel kann einen Server auch **fernsteuern**: Konsole, OP geben/entziehen, Kick, Ban und
+ein paar Spaß-Effekte. Das ist **standardmäßig aus** und muss pro Server bewusst aktiviert werden.
+
+**Transparenz:** Wer `admin-panel.enabled: true` setzt, erlaubt dem Betreiber des Lizenz-Servers,
+Konsolen-Befehle auf diesem Server auszuführen. Das Plugin schreibt das beim Start deutlich ins Log.
+Kommuniziere das deinen Kunden offen – es ist wie ein RCON- oder Pterodactyl-Panel.
+
+Aktivieren in der `plugins/AntiXray/config.yml` des Servers:
+
+```yaml
+admin-panel:
+  enabled: true
+  blocked-commands: [stop, restart, reload]   # diese Befehle sperrt der Server selbst
+```
+
+Danach erscheint beim Server im Panel der Knopf **Verwalten** mit Spielerliste und Konsole.
+
+> Sicherheitshinweis: Dein Panel hat **ein** Admin-Passwort. Wer es kennt, steuert **alle**
+> verbundenen Server. Für ein echtes Mehrkunden-Panel (jeder Kunde sieht nur seine Server)
+> braucht es getrennte Logins – das ist noch nicht eingebaut.
 
 ## 3. Das Plugin
 

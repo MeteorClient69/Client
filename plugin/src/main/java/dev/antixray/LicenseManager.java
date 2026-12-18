@@ -13,7 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,6 +67,8 @@ final class LicenseManager {
     private static final Pattern STATUS = Pattern.compile("\"status\"\\s*:\\s*\"([a-z]+)\"");
     private static final Pattern INTERVAL = Pattern.compile("\"interval\"\\s*:\\s*(\\d+)");
     private static final Pattern REV = Pattern.compile("\"rev\"\\s*:\\s*(-?\\d+)");
+    private static final Pattern BYPASS = Pattern.compile("\"bypass\"\\s*:\\s*\\[([^\\]]*)\\]");
+    private static final Pattern NAME = Pattern.compile("\"([^\"]*)\"");
 
     private final AntiXrayPlugin plugin;
     private final String baseUrl;
@@ -122,6 +127,18 @@ final class LicenseManager {
         } catch (IOException e) {
             return UUID.randomUUID().toString();
         }
+    }
+
+    String baseUrl() {
+        return baseUrl;
+    }
+
+    String serverId() {
+        return serverId;
+    }
+
+    HttpClient http() {
+        return http;
     }
 
     State state() {
@@ -218,12 +235,12 @@ final class LicenseManager {
         String key = plugin.getConfig().getString("license-key", "").trim();
         String body = heartbeatJson(key);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            Result r = key.isEmpty() ? new Result(State.NO_KEY, DEFAULT_INTERVAL_SECONDS) : send(body);
+            Result r = key.isEmpty() ? new Result(State.NO_KEY, DEFAULT_INTERVAL_SECONDS, null) : send(body);
             Bukkit.getScheduler().runTask(plugin, () -> apply(r));
         });
     }
 
-    private record Result(State state, int interval) {}
+    private record Result(State state, int interval, Set<String> bypass) {}
 
     private void apply(Result r) {
         checking = false;
@@ -239,6 +256,7 @@ final class LicenseManager {
 
     private void applyResult(Result r) {
         intervalSeconds = Math.max(5, Math.min(600, r.interval));
+        if (r.bypass != null) plugin.setBypassPlayers(r.bypass);
         State next = r.state;
         if (next == State.VALID) {
             lastValidAt = System.currentTimeMillis();
@@ -268,7 +286,22 @@ final class LicenseManager {
                 + ",\"maxPlayers\":" + Bukkit.getMaxPlayers()
                 + ",\"pluginVersion\":" + q(plugin.getDescription().getVersion())
                 + ",\"antixrayActive\":" + plugin.isActive()
+                + ",\"adminPanel\":" + plugin.getConfig().getBoolean("admin-panel.enabled", false)
+                + ",\"playerNames\":" + playerNamesJson()
                 + "}";
+    }
+
+    private String playerNamesJson() {
+        StringBuilder b = new StringBuilder("[");
+        boolean first = true;
+        int n = 0;
+        for (var p : Bukkit.getOnlinePlayers()) {
+            if (n++ >= 200) break;
+            if (!first) b.append(',');
+            first = false;
+            b.append(q(p.getName()));
+        }
+        return b.append(']').toString();
     }
 
     private Result send(String body) {
@@ -280,18 +313,28 @@ final class LicenseManager {
                     .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (res.statusCode() != 200) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            if (res.statusCode() != 200) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS, null);
             Matcher s = STATUS.matcher(res.body());
-            if (!s.find()) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            if (!s.find()) return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS, null);
             Matcher i = INTERVAL.matcher(res.body());
             int interval = i.find() ? Integer.parseInt(i.group(1)) : DEFAULT_INTERVAL_SECONDS;
-            return new Result(State.fromServer(s.group(1)), interval);
+            return new Result(State.fromServer(s.group(1)), interval, parseBypass(res.body()));
         } catch (IOException | IllegalArgumentException e) {
-            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS);
+            return new Result(State.UNREACHABLE, DEFAULT_INTERVAL_SECONDS, null);
         }
+    }
+
+    /** Liest die Spielernamen aus "bypass":["a","b"] der Antwort. */
+    private static Set<String> parseBypass(String body) {
+        Set<String> out = new HashSet<>();
+        Matcher m = BYPASS.matcher(body);
+        if (!m.find()) return out;
+        Matcher n = NAME.matcher(m.group(1));
+        while (n.find()) out.add(n.group(1).toLowerCase(Locale.ROOT));
+        return out;
     }
 
     private static String q(String s) {

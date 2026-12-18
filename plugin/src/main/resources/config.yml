@@ -6,6 +6,23 @@ enabled: true
 # Lizenz-Key. Auch per /antixray key <key> setzbar.
 license-key: ""
 
+# ==========================================================================
+# Admin-Panel / Fernsteuerung
+# --------------------------------------------------------------------------
+# ACHTUNG: Ist dies "true", darf der Betreiber des Lizenz-Panels Konsolen-
+# Befehle auf DIESEM Server ausführen (OP geben, bannen, kicken, alles, was
+# die Server-Konsole kann) und die Ausgabe mitlesen. Schalte das nur ein,
+# wenn du dem Betreiber des Lizenz-Servers voll vertraust. Standard: aus.
+# ==========================================================================
+admin-panel:
+  enabled: false
+  # Befehle, die das Panel NICHT ausführen darf (klein geschrieben, ohne /).
+  # Schützt z.B. vor Stop oder dem Nachladen fremder Plugins.
+  blocked-commands:
+    - stop
+    - restart
+    - reload
+
 # Welten, in denen AntiXray aktiv ist. Leere Liste = alle Welten.
 worlds: []
 

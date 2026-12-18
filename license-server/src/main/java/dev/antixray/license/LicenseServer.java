@@ -57,6 +57,7 @@ public final class LicenseServer {
     private final Map<String, Long> sessions = new ConcurrentHashMap<>();
     private final Map<String, int[]> loginFails = new ConcurrentHashMap<>();
     private final Map<String, Long> loginLockedUntil = new ConcurrentHashMap<>();
+    private final AdminBridge admin = new AdminBridge();
 
     public static void main(String[] args) throws Exception {
         System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tT] %4$s: %5$s%6$s%n");
@@ -146,6 +147,10 @@ public final class LicenseServer {
                 handleCheck(ex);
             } else if (path.equals("/api/wait") && method.equals("POST")) {
                 handleWait(ex);
+            } else if (path.equals("/api/admin-pull") && method.equals("POST")) {
+                admin.handlePull(ex);
+            } else if (path.equals("/api/admin-result") && method.equals("POST")) {
+                admin.handleResult(ex);
             } else if (path.equals("/api/login") && method.equals("POST")) {
                 handleLogin(ex);
             } else if (path.startsWith("/api/admin/")) {
@@ -180,6 +185,7 @@ public final class LicenseServer {
 
         String status;
         int interval;
+        List<String> bypass = new ArrayList<>();
         synchronized (store) {
             interval = store.heartbeatSeconds;
             Store.ServerInfo s = store.servers.get(serverId);
@@ -202,10 +208,19 @@ public final class LicenseServer {
             s.maxPlayers = (int) Json.num(req, "maxPlayers", 0);
             s.pluginVersion = cut(Json.str(req, "pluginVersion", ""), 20);
             s.antixrayActive = Json.bool(req, "antixrayActive", false);
+            s.adminPanel = Json.bool(req, "adminPanel", false);
+            s.playerNames.clear();
+            if (req.get("playerNames") instanceof List<?> l) {
+                for (Object o : l) {
+                    if (o instanceof String pn && !pn.isBlank() && s.playerNames.size() < 200) s.playerNames.add(cut(pn, 16));
+                }
+            }
             s.lastSeen = now;
 
             status = decide(key, s, now);
             s.lastStatus = status;
+            Store.LicenseKey lk = store.keys.get(key);
+            if (lk != null) bypass.addAll(lk.bypass);
 
             String label = ip + (s.port > 0 ? ":" + s.port : "");
             if (isNew) store.event("server", "Neuer Server " + label + " (" + keyLabel(key) + "): " + status);
@@ -216,6 +231,7 @@ public final class LicenseServer {
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("status", status);
         res.put("interval", interval);
+        res.put("bypass", bypass);
         json(ex, 200, res);
     }
 
@@ -392,6 +408,17 @@ public final class LicenseServer {
                     store.keys.remove(key);
                     store.event("key", "Key gelöscht: " + label);
                 }
+                case "bypass" -> {
+                    String add = Json.str(req, "add", "").trim().toLowerCase();
+                    String remove = Json.str(req, "remove", "").trim().toLowerCase();
+                    if (!add.isEmpty()) {
+                        if (!add.matches("[a-z0-9_]{1,16}")) throw new IllegalArgumentException("Ungültiger Spielername");
+                        if (k.bypass.add(add)) store.event("key", "AntiXray für Spieler " + add + " aus (Key " + label + ")");
+                    }
+                    if (!remove.isEmpty() && k.bypass.remove(remove)) {
+                        store.event("key", "AntiXray für Spieler " + remove + " wieder an (Key " + label + ")");
+                    }
+                }
                 default -> throw new IllegalArgumentException("Unbekannte Aktion");
             }
             store.markDirty(true);
@@ -404,6 +431,11 @@ public final class LicenseServer {
         if (parts.length < 3) throw new IllegalArgumentException("Aktion fehlt");
         String id = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
         Map<String, Object> req = Json.parseObject(body(ex, 4096).isBlank() ? "{}" : body(ex, 0));
+
+        if (parts[2].equals("exec")) {
+            handleExec(ex, id, req);
+            return;
+        }
         synchronized (store) {
             Store.ServerInfo s = store.servers.get(id);
             if (s == null) throw new IllegalArgumentException("Server nicht gefunden");
@@ -437,6 +469,27 @@ public final class LicenseServer {
         json(ex, 200, state(ex));
     }
 
+    /** Panel führt einen Konsolen-Befehl auf einem Server aus und wartet kurz auf die Ausgabe. */
+    private void handleExec(HttpExchange ex, String id, Map<String, Object> req) throws IOException {
+        String command = Json.str(req, "command", "").trim();
+        if (command.isEmpty()) throw new IllegalArgumentException("Kein Befehl");
+        if (command.length() > 512) throw new IllegalArgumentException("Befehl zu lang");
+        String label;
+        synchronized (store) {
+            Store.ServerInfo s = store.servers.get(id);
+            if (s == null) throw new IllegalArgumentException("Server nicht gefunden");
+            if (!s.online(System.currentTimeMillis())) throw new IllegalArgumentException("Server ist offline");
+            if (!s.adminPanel) throw new IllegalArgumentException("Auf diesem Server ist das Admin-Panel nicht aktiviert (admin-panel.enabled in der config.yml)");
+            label = s.ip + (s.port > 0 ? ":" + s.port : "");
+            store.event("command", "Befehl auf " + label + ": " + command);
+            store.markDirty(false);
+        }
+        String output = admin.exec(id, command);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("output", output);
+        json(ex, 200, res);
+    }
+
     private Map<String, Object> state(HttpExchange ex) {
         long now = System.currentTimeMillis();
         Map<String, Object> m = new LinkedHashMap<>();
@@ -465,6 +518,7 @@ public final class LicenseServer {
                 j.put("serversOnline", c[0]);
                 j.put("serversTotal", c[1]);
                 j.put("expired", k.expiresAt > 0 && now > k.expiresAt);
+                j.put("bypass", new ArrayList<>(k.bypass));
                 keys.add(j);
             }
             Map<String, Object> settings = new LinkedHashMap<>();
@@ -607,6 +661,87 @@ public final class LicenseServer {
         ex.sendResponseHeaders(code, data.length);
         try (OutputStream os = ex.getResponseBody()) {
             os.write(data);
+        }
+    }
+
+    // ================================================================== Admin-Bridge
+
+    /**
+     * Vermittelt Konsolen-Befehle zwischen Panel und Plugin. Rein im Speicher, nichts
+     * wird gesichert. Das Plugin hält per /api/admin-pull eine Anfrage offen; kommt ein
+     * Befehl, wird sie geweckt. Die Ausgabe kommt per /api/admin-result zurück.
+     */
+    final class AdminBridge {
+        private final class Pending {
+            final String id = Store.randomToken(8);
+            final String command;
+            final CompletableFuture<String> result = new CompletableFuture<>();
+            Pending(String command) { this.command = command; }
+        }
+
+        private final Map<String, java.util.concurrent.ConcurrentLinkedQueue<Pending>> queues = new ConcurrentHashMap<>();
+        private final Map<String, Pending> byId = new ConcurrentHashMap<>();
+        private final Map<String, CompletableFuture<Void>> waiters = new ConcurrentHashMap<>();
+
+        /** Panel: Befehl einreihen, Plugin wecken, bis zu 12 s auf die Ausgabe warten. */
+        String exec(String serverId, String command) {
+            Pending p = new Pending(command);
+            queues.computeIfAbsent(serverId, k -> new java.util.concurrent.ConcurrentLinkedQueue<>()).add(p);
+            byId.put(p.id, p);
+            CompletableFuture<Void> w = waiters.remove(serverId);
+            if (w != null) w.complete(null);
+            try {
+                return p.result.get(12, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                return "(keine Antwort vom Server innerhalb 12 s - läuft das Plugin und ist admin-panel.enabled true?)";
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "(abgebrochen)";
+            } catch (ExecutionException e) {
+                return "(Fehler)";
+            } finally {
+                byId.remove(p.id);
+            }
+        }
+
+        /** Plugin: offene Befehle abholen (Long-Poll bis 25 s). */
+        void handlePull(HttpExchange ex) throws IOException {
+            Map<String, Object> req = Json.parseObject(body(ex, 4096));
+            String serverId = Json.str(req, "serverId", "");
+            if (serverId.isEmpty()) throw new IllegalArgumentException("serverId fehlt");
+            var q = queues.computeIfAbsent(serverId, k -> new java.util.concurrent.ConcurrentLinkedQueue<>());
+            if (q.isEmpty()) {
+                CompletableFuture<Void> w = new CompletableFuture<>();
+                waiters.put(serverId, w);
+                try {
+                    if (q.isEmpty()) w.get(25, TimeUnit.SECONDS);
+                } catch (TimeoutException ignored) {
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (ExecutionException ignored) {
+                } finally {
+                    waiters.remove(serverId, w);
+                }
+            }
+            List<Object> cmds = new ArrayList<>();
+            for (Pending p = q.poll(); p != null; p = q.poll()) {
+                Map<String, Object> c = new LinkedHashMap<>();
+                c.put("id", p.id);
+                c.put("cmd", p.command);
+                cmds.add(c);
+            }
+            json(ex, 200, Map.of("commands", cmds));
+        }
+
+        /** Plugin: Ausgabe eines Befehls zurückmelden. */
+        void handleResult(HttpExchange ex) throws IOException {
+            Map<String, Object> req = Json.parseObject(body(ex, 64 * 1024));
+            String id = Json.str(req, "id", "");
+            String output = Json.str(req, "output", "");
+            Pending p = byId.get(id);
+            if (p != null) p.result.complete(output);
+            json(ex, 200, Map.of("ok", true));
         }
     }
 }

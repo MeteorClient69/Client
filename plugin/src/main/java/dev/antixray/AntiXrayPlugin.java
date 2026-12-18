@@ -21,6 +21,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
     private BukkitTask revealTask;
     private BukkitTask trackerTask;
     private LicenseManager license;
+    private RemoteAdmin remoteAdmin;
     private boolean active;
 
     @Override
@@ -35,6 +36,11 @@ public final class AntiXrayPlugin extends JavaPlugin {
         updateActive();
         license.start();
 
+        if (getConfig().getBoolean("admin-panel.enabled", false) && !license.baseUrl().isEmpty()) {
+            remoteAdmin = new RemoteAdmin(this, license.baseUrl(), license.serverId(), license.http());
+            remoteAdmin.start();
+        }
+
         PluginCommand cmd = getCommand("antixray");
         if (cmd != null) {
             cmd.setExecutor(this);
@@ -44,6 +50,7 @@ public final class AntiXrayPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (remoteAdmin != null) remoteAdmin.stop();
         if (license != null) license.stop();
         if (masks != null) deactivate();
     }
@@ -76,6 +83,30 @@ public final class AntiXrayPlugin extends JavaPlugin {
         return active;
     }
 
+    /** Spieler, für die AntiXray vom Panel aus abgeschaltet wurde (klein geschrieben). */
+    private volatile java.util.Set<String> bypassPlayers = java.util.Set.of();
+
+    boolean isBypassed(String playerName) {
+        return playerName != null && bypassPlayers.contains(playerName.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Vom Lizenz-Server gelieferte Bypass-Liste übernehmen und Betroffene sofort anpassen. */
+    void setBypassPlayers(java.util.Set<String> names) {
+        java.util.Set<String> old = bypassPlayers;
+        if (old.equals(names)) return;
+        bypassPlayers = java.util.Set.copyOf(names);
+        if (!active) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            String n = p.getName().toLowerCase(java.util.Locale.ROOT);
+            boolean nowBypassed = bypassPlayers.contains(n);
+            if (nowBypassed && !old.contains(n)) {
+                masks.revealAll(p);                       // Erze wieder zeigen
+            } else if (!nowBypassed && old.contains(n)) {
+                remaskLoadedChunksFor(p);                 // wieder verstecken
+            }
+        }
+    }
+
     Settings settings() {
         return settings;
     }
@@ -104,22 +135,31 @@ public final class AntiXrayPlugin extends JavaPlugin {
      * mehrere Ticks, damit es nicht ruckelt.
      */
     private void maskAlreadyLoadedChunks() {
-        int view = Bukkit.getViewDistance();
         long delay = 1;
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            org.bukkit.World world = player.getWorld();
-            int pcx = player.getLocation().getBlockX() >> 4;
-            int pcz = player.getLocation().getBlockZ() >> 4;
-            for (int cx = pcx - view; cx <= pcx + view; cx++) {
-                for (int cz = pcz - view; cz <= pcz + view; cz++) {
-                    if (!world.isChunkLoaded(cx, cz)) continue;
-                    int fx = cx, fz = cz;
-                    Bukkit.getScheduler().runTaskLater(this, () -> {
-                        if (active) masks.maskChunk(player, world, fx, fz);
-                    }, delay++ / 8 + 1); // 8 Chunks pro Tick
-                }
+        for (Player player : Bukkit.getOnlinePlayers()) delay = remaskLoadedChunksFor(player, delay);
+    }
+
+    /** Wie oben, aber nur für einen Spieler (z.B. wenn sein Bypass aufgehoben wird). */
+    long remaskLoadedChunksFor(Player player, long startDelay) {
+        int view = Bukkit.getViewDistance();
+        long delay = startDelay;
+        org.bukkit.World world = player.getWorld();
+        int pcx = player.getLocation().getBlockX() >> 4;
+        int pcz = player.getLocation().getBlockZ() >> 4;
+        for (int cx = pcx - view; cx <= pcx + view; cx++) {
+            for (int cz = pcz - view; cz <= pcz + view; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) continue;
+                int fx = cx, fz = cz;
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (active) masks.maskChunk(player, world, fx, fz);
+                }, delay++ / 8 + 1); // 8 Chunks pro Tick
             }
         }
+        return delay;
+    }
+
+    void remaskLoadedChunksFor(Player player) {
+        remaskLoadedChunksFor(player, 1);
     }
 
     private void startViewTracker() {
