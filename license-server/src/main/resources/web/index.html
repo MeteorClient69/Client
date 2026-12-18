@@ -57,6 +57,9 @@
   .login-card .sub { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
   .login-card h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
   .code-input { letter-spacing: .4em; font-family: var(--mono); text-align: center; font-size: 19px; padding-left: .4em; }
+  .login-mode { display: flex; gap: 4px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 11px; padding: 4px; margin-bottom: 4px; }
+  .login-mode button { flex: 1; background: none; border: 0; color: var(--muted); padding: 8px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+  .login-mode button.active { color: var(--text); background: var(--accent-dim); box-shadow: inset 0 0 0 1px var(--accent-line); }
   @media (max-width: 860px) {
     #login { grid-template-columns: 1fr; }
     .login-hero { display: none; }
@@ -475,8 +478,12 @@
       <div class="logo-row"><div class="brand-mark"></div>
         <div><h1 id="login-title">Niko Web Panel</h1><div class="sub" id="login-sub">Melde dich an</div></div>
       </div>
-      <label class="field"><span>Passwort</span>
-        <input type="password" id="pw" autocomplete="current-password" placeholder="••••••••" required autofocus>
+      <div class="login-mode" id="login-mode">
+        <button type="button" class="active" data-mode="pw">Passwort + Code</button>
+        <button type="button" data-mode="code">Nur 2FA-Code</button>
+      </div>
+      <label class="field" id="pw-field"><span>Passwort</span>
+        <input type="password" id="pw" autocomplete="current-password" placeholder="••••••••" autofocus>
       </label>
       <label class="field hidden" id="code-field"><span>2FA-Code aus deiner App</span>
         <input type="text" id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
@@ -1624,11 +1631,23 @@
     $("#login").classList.remove("hidden");
   }
 
+  let loginMode = "pw";
+  document.querySelectorAll("#login-mode button").forEach(b => b.addEventListener("click", () => {
+    loginMode = b.dataset.mode;
+    document.querySelectorAll("#login-mode button").forEach(x => x.classList.toggle("active", x === b));
+    const codeOnly = loginMode === "code";
+    $("#pw-field").classList.toggle("hidden", codeOnly);
+    $("#code-field").classList.toggle("hidden", !codeOnly);
+    $("#login-error").textContent = "";
+    $("#login-sub").textContent = codeOnly ? "Mit 2FA-Code anmelden" : "Melde dich an";
+    setTimeout(() => (codeOnly ? $("#code") : $("#pw")).focus(), 20);
+  }));
+
   $("#login-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     $("#login-error").textContent = "";
-    const body = { password: $("#pw").value };
     const code = $("#code").value.trim();
+    const body = loginMode === "code" ? {} : { password: $("#pw").value };
     if (code) body.code = code;
     try {
       const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

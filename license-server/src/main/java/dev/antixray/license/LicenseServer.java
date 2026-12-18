@@ -378,25 +378,32 @@ public final class LicenseServer {
         Map<String, Object> req = Json.parseObject(body(ex, 4096));
         String pw = Json.str(req, "password", "");
         String code = Json.str(req, "code", "");
+        boolean pwProvided = !pw.isEmpty();
         boolean ok = MessageDigest.isEqual(pw.getBytes(StandardCharsets.UTF_8), adminPassword.getBytes(StandardCharsets.UTF_8));
         boolean twoFa;
         String secret;
         synchronized (store) { twoFa = store.totpEnabled; secret = store.totpSecret; }
-        // Passwort stimmt, aber 2FA ist aktiv und es fehlt (noch) ein gültiger Code:
-        // nicht als Fehlversuch werten, nur den Code nachfordern.
-        if (ok && twoFa && !Totp.verify(secret, code)) {
-            json(ex, 401, Map.of("error", code.isBlank() ? "2FA-Code erforderlich" : "Code ungültig oder abgelaufen", "need2fa", true));
-            return;
-        }
-        if (!ok) {
-            int[] fails = loginFails.computeIfAbsent(ip, k -> new int[1]);
-            if (++fails[0] >= 8) {
-                loginLockedUntil.put(ip, now + 10 * 60_000L);
-                fails[0] = 0;
-                store.event("security", "Login von " + ip + " nach 8 Fehlversuchen für 10 Minuten gesperrt");
+        boolean codeOk = twoFa && Totp.verify(secret, code);
+        boolean badPw = pwProvided && !ok;
+        // Erfolg: mit 2FA genügt entweder nur ein gültiger Code (Code-Login) oder
+        // Passwort + Code. Ohne 2FA muss das Passwort stimmen.
+        boolean success = twoFa ? (codeOk && (!pwProvided || ok)) : ok;
+        if (!success) {
+            boolean badCode = twoFa && !code.isBlank() && !codeOk;
+            boolean penalize = badPw || badCode || (!twoFa && !ok);
+            if (penalize) {
+                int[] fails = loginFails.computeIfAbsent(ip, k -> new int[1]);
+                if (++fails[0] >= 8) {
+                    loginLockedUntil.put(ip, now + 10 * 60_000L);
+                    fails[0] = 0;
+                    store.event("security", "Login von " + ip + " nach 8 Fehlversuchen für 10 Minuten gesperrt");
+                }
+                try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
-            try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            json(ex, 403, Map.of("error", "Falsches Passwort", "need2fa", twoFa));
+            String err = badPw || (!twoFa && !ok) ? "Falsches Passwort"
+                    : (code.isBlank() ? "2FA-Code erforderlich" : "Code ungültig oder abgelaufen");
+            int httpCode = (twoFa && !badPw) ? 401 : 403;
+            json(ex, httpCode, Map.of("error", err, "need2fa", twoFa));
             return;
         }
         loginFails.remove(ip);
