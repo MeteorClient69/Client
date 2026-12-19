@@ -78,8 +78,9 @@ final class ChessService {
         out = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
         send("uci");
         readUntil("uciok", 5000);
-        send("setoption name Threads value 1");
-        send("setoption name Hash value 32");
+        int threads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
+        send("setoption name Threads value " + threads);
+        send("setoption name Hash value 64");
         send("isready");
         readUntil("readyok", 5000);
         LOG.info("Stockfish gestartet: " + enginePath);
@@ -156,7 +157,6 @@ final class ChessService {
 
     private Map<String, Object> runAnalysis(String fen, long millis, int lines, boolean blackToMove) throws IOException {
         ensureEngine();
-        send("ucinewgame");
         send("setoption name MultiPV value " + lines);
         send("isready");
         readUntil("readyok", 5000);
