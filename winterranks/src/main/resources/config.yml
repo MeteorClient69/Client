@@ -1,0 +1,44 @@
+# WinterRanks
+# Alles hier kannst du auch ingame mit /rang > Einstellungen ändern.
+#
+# Farben:
+#   &a &b ... &f        Standardfarben, &l fett, &o kursiv, &n unterstrichen, &r reset
+#   &#FF8800            Hex-Farbe (auch <#FF8800>)
+#   <gradient:#F42020:#00D48A>Text</gradient>    Farbverlauf, auch mit mehr Farben
+#   <#5BC8FF>Text</#FFFFFF>                       Farbverlauf (wie beim TAB-Plugin)
+#
+# Platzhalter:
+#   {prefix} {name} {suffix} {rank} {player} {online} {max} {ping} {tps} {world} {time} {date}
+#   Nur im Chat: {message} = Nachricht, {chatcolor} = Chatfarbe des Rangs
+
+# Lizenz-Key aus dem Niko-Panel. Wird beim Download aus dem Panel automatisch eingetragen.
+license-key: ""
+
+# Verbindung zum Niko-Panel: Ränge, Spieler und Einstellungen dort bearbeiten.
+admin-panel:
+  enabled: true
+
+chat:
+  enabled: true
+  format: '{prefix}{name}{suffix} &8» {chatcolor}{message}'
+
+nametag:
+  # Rang über dem Kopf. Der Name selbst kann dort nur eine der 16 Standardfarben haben.
+  enabled: true
+
+tab:
+  enabled: true
+  name-format: '{prefix}{name}{suffix}'
+  header:
+    - ''
+    - '&b❄ <gradient:#5BC8FF:#FFFFFF>&lWinterferienRP</gradient> &b❄'
+    - ''
+  footer:
+    - ''
+    - '&8┃ &7Spieler &b{online} &8┃ &7TPS &a{tps} &8┃ &7Ping &e{ping}ms &8┃'
+    - ''
+  # Wie oft Ping, TPS usw. aktualisiert werden (20 Ticks = 1 Sekunde)
+  update-ticks: 20
+
+messages:
+  prefix: '&b❄ &8┃ &7'

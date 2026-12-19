@@ -607,6 +607,43 @@
   .cz-spin { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: czspin .8s linear infinite; vertical-align: -2px; }
   @keyframes czspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .cz-spin { animation-duration: 2s; } .cz-evalbar .w { transition: none; } }
+
+  /* ---- WinterRanks */
+  .wr-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .wr-select, #view-winterranks textarea, #modal textarea.wr-ta, #modal select {
+    background: var(--bg); border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 8px 10px; color: var(--text); font: inherit; }
+  .wr-head .wr-select { min-width: 260px; max-width: 100%; }
+  #view-winterranks textarea, #modal textarea.wr-ta { width: 100%; resize: vertical; font-family: var(--mono); font-size: 12.5px; box-sizing: border-box; }
+  #view-winterranks textarea:focus, #modal textarea.wr-ta:focus, .wr-select:focus { outline: none; border-color: var(--accent); }
+  #wr-tabs { margin-bottom: 14px; }
+  .mc { background: #15171b; border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 8px 11px; margin-top: 6px;
+    font-family: var(--mono); font-size: 13.5px; color: #fff; white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+  .mc.inline { display: inline-block; margin: 0; padding: 4px 9px; }
+  .mc.center { text-align: center; }
+  .mc .b { font-weight: 700; } .mc .i { font-style: italic; } .mc .u { text-decoration: underline; } .mc .s { text-decoration: line-through; }
+  .mc .u.s { text-decoration: underline line-through; } .mc .k { filter: blur(2px); }
+  .wr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .wr-settings > .wr-fw, #modal .wr-fw { margin-top: 12px; }
+  .wr-grid .wr-fw { margin-top: 0; }
+  .wr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .wr-checks { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .wr-check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+  .wr-preview { display: grid; gap: 6px; margin-bottom: 4px; }
+  .wr-pv-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; }
+  .wr-pv-row .mc { margin: 0; }
+  .wr-pv-l { color: var(--muted); font-size: 12.5px; }
+  .wr-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .wr-sw { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line2); cursor: pointer; padding: 0; }
+  .wr-inline { flex-wrap: wrap; }
+  .wr-inline input[type=text] { flex: 1; min-width: 160px; width: auto; }
+  .wr-key { margin-top: 14px; }
+  .wr-key-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .wr-perm { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+  .wr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .wr-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel3); border: 1px solid var(--line2); border-radius: 20px; padding: 4px 7px 4px 12px; font-weight: 500; }
+  .wr-chip button { background: none; border: 0; color: var(--danger); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+  .wr-steps { margin: 4px 0 0 18px; padding: 0; color: var(--muted); line-height: 1.8; }
+  @media (max-width: 760px) { .wr-grid { grid-template-columns: 1fr; } .wr-pv-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -737,6 +774,7 @@
     <div id="view-tools" class="hidden"></div>
     <div id="view-monitor" class="hidden"></div>
     <div id="view-chess" class="hidden"></div>
+    <div id="view-winterranks" class="hidden"></div>
 
     <!-- Einstellungen (eigene Seite) -->
     <div id="view-settings" class="hidden">
@@ -904,8 +942,8 @@
       : "Auf keinem Server läuft AntiXray. Server mit Live-Verbindung schalten sofort ab.";
 
     const sc = (sel, n) => { const e = $(sel); if (e) { e.textContent = n; e.style.display = n > 0 ? "" : "none"; } };
-    sc("#c-keys", s.keys.length);
-    sc("#c-servers", s.servers.filter(x => x.online).length);
+    sc("#c-keys", s.keys.filter(k => !isWR(k)).length);
+    sc("#c-servers", s.servers.filter(x => x.online && !isWR(x)).length);
 
     renderServers(s);
     renderKeys(s);
@@ -923,20 +961,22 @@
       if (sig !== lastMonSig) { lastMonSig = sig; renderMonitor(); }
     }
     if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
+    if (curView === "winterranks") wrOnState();
   }
 
   let searchQ = "";
   function renderServers(s) {
     const only = $("#only-online").checked;
     const q = searchQ;
-    const list = s.servers.filter(x => !only || x.online)
+    const axServers = s.servers.filter(x => !isWR(x));
+    const list = axServers.filter(x => !only || x.online)
       .filter(x => !q || (((x.ip || "") + " " + (x.key || "") + " " + (x.motd || "")).toLowerCase().includes(q)))
       .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
     const body = $("#servers-body");
     body.replaceChildren();
     if (!list.length) {
       body.append(el("tr", {}, el("td", { colspan: 8, class: "empty" },
-        only && s.servers.length ? "Gerade ist kein Server online." : "Noch hat sich kein Server gemeldet.")));
+        only && axServers.length ? "Gerade ist kein Server online." : "Noch hat sich kein Server gemeldet.")));
       return;
     }
     for (const x of list) {
@@ -978,12 +1018,13 @@
   function renderKeys(s) {
     const body = $("#keys-body");
     body.replaceChildren();
-    if (!s.keys.length) {
+    const axKeys = s.keys.filter(k => !isWR(k));
+    if (!axKeys.length) {
       body.append(el("tr", {}, el("td", { colspan: 6, class: "empty" }, "Noch keine Keys. Oben einen erstellen.")));
       return;
     }
     const q = searchQ;
-    const keys = [...s.keys].filter(k => !q || (((k.name || "") + " " + (k.key || "")).toLowerCase().includes(q))).sort((a, b) => b.createdAt - a.createdAt);
+    const keys = [...axKeys].filter(k => !q || (((k.name || "") + " " + (k.key || "")).toLowerCase().includes(q))).sort((a, b) => b.createdAt - a.createdAt);
     for (const k of keys) {
       let st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
       body.append(el("tr", {},
@@ -1857,8 +1898,10 @@
   const svgTools = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2z"/></svg>';
   const svgPulse = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>';
   const svgChess = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M7 18h10"/><path d="M9 18c0-3 1-5 1-8H8.5V8H10a2 2 0 1 1 4 0h1.5v2H14c0 3 1 5 1 8"/><path d="M12 2v2M11 3h2"/></svg>';
+  const svgCrown = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/><path d="M5 21h14"/></svg>';
   const MODULES = [
     { id: "antixray", name: "AntiXray", icon: svgDiamond },
+    { id: "winterranks", name: "WinterRanks", icon: svgCrown },
     { id: "notes", name: "Notizen", icon: svgNote },
     { id: "links", name: "Links", icon: svgLink },
     { id: "tools", name: "Werkzeuge", icon: svgTools },
@@ -1884,7 +1927,8 @@
   }
   const moduleIds = () => MODULES.map(m => m.id);
   function moduleBadge(id) {
-    if (id === "antixray") { const n = ((state && state.servers) || []).filter(x => x.online).length; return n ? String(n) : ""; }
+    if (id === "antixray") { const n = ((state && state.servers) || []).filter(x => x.online && !isWR(x)).length; return n ? String(n) : ""; }
+    if (id === "winterranks") { const n = ((state && state.servers) || []).filter(x => x.online && isWR(x)).length; return n ? String(n) : ""; }
     if (id === "monitor") { const d = ((state && state.monitors) || []).filter(m => m.status === "down").length; return d ? String(d) : ""; }
     if (id === "links") { const n = (app.links || []).length; return n ? String(n) : ""; }
     return "";
@@ -1989,11 +2033,11 @@
     }));
   }
 
-  const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", chess: "Schach", settings: "Einstellungen" };
+  const VIEW_NAMES = { antixray: "AntiXray", winterranks: "WinterRanks", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", chess: "Schach", settings: "Einstellungen" };
   function selectView(view) {
     curView = view;
     const isCat = view.startsWith("cat:");
-    ["antixray", "notes", "links", "tools", "monitor", "chess", "settings", "cat"].forEach(v => {
+    ["antixray", "winterranks", "notes", "links", "tools", "monitor", "chess", "settings", "cat"].forEach(v => {
       const e = $("#view-" + v); if (e) e.classList.toggle("hidden", v !== (isCat ? "cat" : view));
     });
     $("#aside").classList.toggle("hidden", view !== "antixray");
@@ -2007,6 +2051,7 @@
     else if (view === "tools") renderTools();
     else if (view === "monitor") { lastMonSig = ""; renderMonitor(); }
     else if (view === "chess") renderChess();
+    else if (view === "winterranks") renderWR();
     else if (isCat) {
       const id = view.slice(4);
       const c = ((state && state.categories) || []).find(x => x.id === id);
@@ -3093,6 +3138,456 @@
         el("form", { class: "inline", onsubmit: (e) => { e.preventDefault(); add(); } }, name, url, el("button", { class: "btn primary", type: "submit" }, "Hinzufügen")),
         el("div", { class: "hint", style: "margin-top:8px" }, "Prüft automatisch etwa jede Minute, ob die Adresse erreichbar ist.")),
       mons.length ? el("div", { class: "mon-list", style: "margin-top:14px" }, ...rows) : el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine Dienste überwacht."));
+  }
+
+  // ---------------------------------------------------------------- WinterRanks
+  const wr = { server: "", tab: "ranks", data: null, loading: false, err: "", srvSig: "", keySig: "" };
+  const isWR = (x) => !!x && x.product === "winterranks";
+  const wrServers = () => ((state && state.servers) || []).filter(isWR)
+    .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+  const wrKeys = () => ((state && state.keys) || []).filter(isWR).sort((a, b) => b.createdAt - a.createdAt);
+  const wrB64 = (obj) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = "";
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_");
+  };
+
+  // Minecraft-Farben im Browser darstellen (gleiche Regeln wie im Plugin).
+  const MC = { "0": "#000000", "1": "#0000AA", "2": "#00AA00", "3": "#00AAAA", "4": "#AA0000", "5": "#AA00AA", "6": "#FFAA00", "7": "#AAAAAA",
+               "8": "#555555", "9": "#5555FF", a: "#55FF55", b: "#55FFFF", c: "#FF5555", d: "#FF55FF", e: "#FFFF55", f: "#FFFFFF" };
+  function mcGradient(text, stops) {
+    const glyphs = [];
+    let fmt = "";
+    const ch = Array.from(text);
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i];
+      if ((c === "&" || c === "\u00a7") && i + 1 < ch.length) {
+        const n = ch[i + 1].toLowerCase();
+        if ("klmno".includes(n)) { if (!fmt.includes(n)) fmt += "&" + n; i++; continue; }
+        if (n === "r") { fmt = ""; i++; continue; }
+        if ("0123456789abcdef".includes(n)) { i++; continue; }
+        if (n === "#" && /^[0-9a-f]{6}$/i.test(ch.slice(i + 2, i + 8).join(""))) { i += 7; continue; }
+      }
+      glyphs.push([c, fmt]);
+    }
+    const N = glyphs.length;
+    let out = "";
+    glyphs.forEach(([g, f], k) => {
+      const t = N <= 1 ? 0 : k / (N - 1);
+      const seg = stops.length - 1, pos = t * seg, si = Math.min(Math.floor(pos), seg - 1), lt = pos - si;
+      const a = stops[si], b = stops[si + 1];
+      const mix = (sh) => Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * lt);
+      out += "&#" + ((mix(16) << 16) | (mix(8) << 8) | mix(0)).toString(16).padStart(6, "0") + f + g;
+    });
+    return out;
+  }
+  function mcExpand(s) {
+    s = String(s || "");
+    s = s.replace(/<gradient:(#[0-9a-f]{6}(?::#[0-9a-f]{6})+)>([\s\S]*?)<\/gradient>/gi,
+      (_, st, txt) => mcGradient(txt, st.split(":").map(h => parseInt(h.slice(1), 16))));
+    s = s.replace(/<#([0-9a-f]{6})>([\s\S]*?)<\/#([0-9a-f]{6})>/gi,
+      (_, a, txt, b) => mcGradient(txt, [parseInt(a, 16), parseInt(b, 16)]));
+    return s.replace(/<#([0-9a-f]{6})>/gi, "&#$1").replace(/\{#([0-9a-f]{6})\}/gi, "&#$1");
+  }
+  function mcRender(raw) {
+    const s = mcExpand(raw);
+    const root = el("span", {});
+    let color = "#FFFFFF", f = {}, buf = "";
+    const flush = () => {
+      if (!buf) return;
+      const sp = el("span", { style: "color:" + color }, buf);
+      sp.className = Object.keys(f).filter(k => f[k]).join(" ");
+      root.append(sp); buf = "";
+    };
+    const ch = Array.from(s);
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i];
+      if ((c === "&" || c === "\u00a7") && i + 1 < ch.length) {
+        const n = ch[i + 1].toLowerCase();
+        if (n === "#") {
+          const hex = ch.slice(i + 2, i + 8).join("");
+          if (/^[0-9a-f]{6}$/i.test(hex)) { flush(); color = "#" + hex; f = {}; i += 7; continue; }
+        }
+        if (MC[n]) { flush(); color = MC[n]; f = {}; i++; continue; }
+        const fm = { l: "b", o: "i", n: "u", m: "s", k: "k" }[n];
+        if (fm) { flush(); f[fm] = true; i++; continue; }
+        if (n === "r") { flush(); color = "#FFFFFF"; f = {}; i++; continue; }
+      }
+      buf += c;
+    }
+    flush();
+    return root;
+  }
+  const mcBox = (raw, extra) => el("div", { class: "mc" + (extra ? " " + extra : "") }, mcRender(raw));
+  function wrApplyTo(spec, text) {
+    spec = spec || "";
+    if (spec.includes("{name}")) return spec.split("{name}").join(text);
+    if (/^((?:&[k-or])*)<gradient:(#[0-9a-f]{6}(?::#[0-9a-f]{6})+)>((?:&[k-or])*)$/i.test(spec.trim())) return spec.trim() + text + "</gradient>";
+    return spec + text;
+  }
+  function wrFill(fmt, r, name, msg) {
+    const vals = {
+      prefix: r.prefix || "", suffix: r.suffix || "", name: wrApplyTo(r.nameColor, name), player: name, rank: r.id || "",
+      chatcolor: "", message: wrApplyTo(r.chatColor, msg || "Hallo zusammen!"), online: "12", max: "20", ping: "35",
+      tps: "20.0", world: "world", time: "14:30", date: new Date().toLocaleDateString("de-CH")
+    };
+    return String(fmt || "").replace(/\{(prefix|suffix|name|player|rank|chatcolor|message|online|max|ping|tps|world|time|date)\}/g, (_, k) => vals[k]);
+  }
+  const wrSample = () => {
+    const rs = (wr.data && wr.data.ranks) || [];
+    return rs.find(r => !r.default) || rs[0] || { id: "spieler", prefix: "&7ꜱᴘɪᴇʟᴇʀ &8┃ ", suffix: "", nameColor: "&f", chatColor: "&f" };
+  };
+
+  // ---- Laden + Befehle
+  async function wrLoad() {
+    if (!wr.server) return;
+    wr.loading = true; wr.err = ""; wrBody();
+    try {
+      const r = await api("/api/admin/winterranks/" + enc(wr.server), { command: "state" });
+      if (r.ok === false) throw new Error(r.error || "Fehler");
+      wr.data = r;
+    } catch (e) { wr.err = e.message; wr.data = null; }
+    wr.loading = false; wrBody();
+  }
+  async function wrCmd(command, okMsg) {
+    try {
+      const r = await api("/api/admin/winterranks/" + enc(wr.server), { command });
+      if (r.ok === false) throw new Error(r.error || "Fehler");
+      wr.data = r; wrBody();
+      if (okMsg) toast(okMsg);
+      return true;
+    } catch (e) { toast(e.message); return false; }
+  }
+
+  // ---- Aufbau der Seite
+  function wrPickServer() {
+    const list = wrServers();
+    if (wr.server && list.some(x => x.serverId === wr.server)) return false;
+    const on = list.find(x => x.online && x.lastStatus === "valid") || list.find(x => x.online) || list[0];
+    wr.server = on ? on.serverId : "";
+    wr.data = null; wr.err = "";
+    return true;
+  }
+  function renderWR() {
+    const v = $("#view-winterranks"); if (!v) return;
+    wrPickServer();
+    wr.srvSig = ""; wr.keySig = "";
+    v.replaceChildren(el("div", { id: "wr-head" }), wrTabs(), el("div", { id: "wr-body" }));
+    wrOnState();
+    wrBody();
+    if (wr.server && !wr.data && !wr.loading && wr.tab !== "keys") wrLoad();
+  }
+  function wrOnState() {
+    if (curView !== "winterranks" || !$("#wr-head")) return;
+    const changed = wrPickServer();
+    const srvSig = JSON.stringify(wrServers().map(x => [x.serverId, x.online, x.lastStatus, x.motd, x.ip, x.port, x.players]));
+    if (srvSig !== wr.srvSig || changed) { wr.srvSig = srvSig; $("#wr-head").replaceChildren(wrHead()); }
+    const keySig = JSON.stringify(wrKeys());
+    if (keySig !== wr.keySig) { wr.keySig = keySig; if (wr.tab === "keys") wrBody(); }
+    if (changed && wr.server && wr.tab !== "keys") wrLoad();
+  }
+  function wrHead() {
+    const list = wrServers();
+    if (!list.length) {
+      return el("div", { class: "card card-body" },
+        el("div", { class: "mod-h" }, "Noch kein Server verbunden"),
+        el("ol", { class: "wr-steps" },
+          el("li", {}, "Unter \u201EKeys & Rechte\u201C einen Key erstellen."),
+          el("li", {}, "Mit \u201EJAR\u201C das Plugin herunterladen. Key und Panel-Adresse sind schon eingebaut."),
+          el("li", {}, "Die alte WinterRanks-JAR im Ordner plugins/ ersetzen und den Server neu starten.")),
+        el("div", { class: "hint" }, "Danach erscheint der Server hier und du kannst Ränge, Spieler und Einstellungen bearbeiten."));
+    }
+    const sel = el("select", { class: "wr-select", onchange: (e) => { wr.server = e.target.value; wr.data = null; wr.err = ""; wrOnState(); if (wr.tab !== "keys") wrLoad(); else wrBody(); } },
+      list.map(x => {
+        const st = STATUS[x.lastStatus] || [x.lastStatus || "?", ""];
+        const o = el("option", { value: x.serverId },
+          (x.online ? "\u25CF " : "\u25CB ") + (plain(x.motd) || x.ip) + " \u00B7 " + x.ip + (x.port ? ":" + x.port : "") + " \u00B7 " + st[0]);
+        if (x.serverId === wr.server) o.selected = true;
+        return o;
+      }));
+    const cur = list.find(x => x.serverId === wr.server);
+    const st = cur ? (STATUS[cur.lastStatus] || [cur.lastStatus, ""]) : ["", ""];
+    return el("div", { class: "card card-body wr-head" },
+      el("span", { class: "muted" }, "Server"),
+      sel,
+      cur ? el("span", { class: "badge " + (cur.online ? "ok" : "bad") }, cur.online ? "online" : "offline") : null,
+      cur ? el("span", { class: "badge " + st[1] }, "Lizenz: " + st[0]) : null,
+      cur && cur.online ? el("span", { class: "muted" }, cur.players + " / " + cur.maxPlayers + " Spieler") : null,
+      el("div", { style: "flex:1" }),
+      el("button", { class: "btn small", onclick: () => wrLoad() }, "Neu laden"));
+  }
+  function wrTabs() {
+    const tabs = [["ranks", "Ränge"], ["players", "Spieler"], ["settings", "Einstellungen"], ["keys", "Keys & Rechte"]];
+    const nav = el("nav", { class: "tabs", id: "wr-tabs" });
+    tabs.forEach(([id, name]) => nav.append(el("button", { type: "button", class: wr.tab === id ? "active" : "", onclick: () => {
+      wr.tab = id;
+      nav.querySelectorAll("button").forEach((b, i) => b.classList.toggle("active", tabs[i][0] === id));
+      wrBody();
+      if (id !== "keys" && wr.server && !wr.data && !wr.loading) wrLoad();
+    } }, name)));
+    return nav;
+  }
+  function wrBody() {
+    const body = $("#wr-body"); if (!body) return;
+    if (wr.tab === "keys") { body.replaceChildren(...wrKeysTab()); return; }
+    const cur = wrServers().find(x => x.serverId === wr.server);
+    let msg = null;
+    if (!cur) msg = "Noch kein Server verbunden. Erstelle zuerst unter \u201EKeys & Rechte\u201C einen Key.";
+    else if (!cur.online) msg = "Dieser Server ist gerade offline. Änderungen gehen nur, wenn er läuft.";
+    else if (cur.lastStatus !== "valid") msg = "Die Lizenz dieses Servers ist nicht gültig (" + ((STATUS[cur.lastStatus] || [cur.lastStatus])[0]) + "). Prüfe den Key unter \u201EKeys & Rechte\u201C.";
+    else if (!cur.adminPanel) msg = "Die Panel-Verbindung ist auf diesem Server aus (admin-panel.enabled in der config.yml).";
+    if (msg) { body.replaceChildren(el("div", { class: "note warn" }, msg)); return; }
+    if (wr.loading && !wr.data) { body.replaceChildren(el("div", { class: "card card-body muted" }, "Lädt Daten vom Server \u2026")); return; }
+    if (wr.err) {
+      body.replaceChildren(el("div", { class: "note warn" }, wr.err, " ",
+        el("button", { class: "btn small", style: "margin-left:8px", onclick: () => wrLoad() }, "Erneut versuchen")));
+      return;
+    }
+    if (!wr.data) { body.replaceChildren(); return; }
+    if (wr.tab === "ranks") body.replaceChildren(...wrRanksTab());
+    else if (wr.tab === "players") body.replaceChildren(...wrPlayersTab());
+    else body.replaceChildren(...wrSettingsTab());
+  }
+
+  // ---- Ränge
+  function wrRanksTab() {
+    const d = wr.data;
+    const rows = d.ranks.map(r => el("tr", {},
+      el("td", {}, mcBox(wrFill("{prefix}{name}{suffix}", r, "Spieler"), "inline")),
+      el("td", {}, el("span", { class: "mono" }, r.id)),
+      el("td", {}, String(r.weight)),
+      el("td", {}, r.default ? el("span", { class: "badge ok" }, "Standard") : String((r.members || []).length)),
+      el("td", { class: "right" }, el("span", { class: "actions" },
+        el("button", { class: "btn small", onclick: () => wrEditRank(r) }, "Bearbeiten"),
+        r.default ? null : el("button", { class: "btn small danger", onclick: () => {
+          if (confirm("Rang \u201E" + r.id + "\u201C löschen? Seine Spieler bekommen den Standard-Rang.")) wrCmd("delete " + r.id, "Rang gelöscht");
+        } }, "Löschen")))));
+    return [
+      el("div", { class: "card card-body wr-toolbar" },
+        el("button", { class: "btn primary", onclick: wrNewRank }, "+ Neuer Rang"),
+        el("span", { class: "hint", style: "margin:0" }, "Farben: &a, &l, &#FF8800 oder <gradient:#F42020:#00D48A>Text</gradient>. Höheres Gewicht steht in der Tabliste weiter oben.")),
+      el("div", { class: "card", style: "margin-top:14px" }, el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Vorschau"), el("th", {}, "Name"), el("th", {}, "Gewicht"), el("th", {}, "Spieler"), el("th", { class: "right" }, "Aktionen"))),
+        el("tbody", {}, rows))))
+    ];
+  }
+  async function wrNewRank() {
+    const id = (window.prompt("Name des neuen Rangs (nur Buchstaben, Zahlen und _ , max. 16 Zeichen):") || "").trim();
+    if (!id) return;
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(id)) { toast("Ungültiger Name. Erlaubt: a-z, 0-9, _ (max. 16 Zeichen)."); return; }
+    if (await wrCmd("rank " + wrB64({ id, create: true }), "Rang erstellt")) {
+      const r = wr.data.ranks.find(x => x.id === id.toLowerCase());
+      if (r) wrEditRank(r);
+    }
+  }
+  function wrField(label, input, extra) {
+    return el("div", { class: "wr-fw" }, el("label", { class: "field" }, el("span", {}, label), input), extra || null);
+  }
+  function wrSwatches(target, onPick) {
+    return el("div", { class: "wr-swatches" }, Object.entries(MC).map(([k, hex]) =>
+      el("button", { type: "button", class: "wr-sw", title: "&" + k, style: "background:" + hex,
+        onclick: () => { target.value = "&" + k; onPick(); } })));
+  }
+  function wrEditRank(r) {
+    const m = $("#modal");
+    m.classList.add("wide");
+    const s = (wr.data && wr.data.settings) || {};
+    const prefix = el("textarea", { class: "wr-ta", rows: 2 }); prefix.value = r.prefix || "";
+    const suffix = el("input", { type: "text" }); suffix.value = r.suffix || "";
+    const nameColor = el("input", { type: "text" }); nameColor.value = r.nameColor || "";
+    const chatColor = el("input", { type: "text" }); chatColor.value = r.chatColor || "";
+    const weight = el("input", { type: "number", min: 0, max: 999 }); weight.value = r.weight;
+    const icon = el("input", { type: "text" }); icon.value = r.icon || "PAPER";
+    const chatColors = el("input", { type: "checkbox" }); chatColors.checked = !!r.chatColors;
+    const isDefault = el("input", { type: "checkbox" }); isDefault.checked = !!r.default; isDefault.disabled = !!r.default;
+    const perms = el("textarea", { class: "wr-ta", rows: 4, placeholder: "Ein Recht pro Zeile, z. B. essentials.fly\nMit - davor wird ein Recht verboten" });
+    perms.value = (r.permissions || []).join("\n");
+    const pv = el("div", { class: "wr-preview" });
+    const cur = () => ({ id: r.id, prefix: prefix.value, suffix: suffix.value, nameColor: nameColor.value, chatColor: chatColor.value });
+    const paint = () => {
+      const c = cur();
+      pv.replaceChildren(
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Chat"), mcBox(wrFill(s.chatFormat || "{prefix}{name}{suffix} &8» {chatcolor}{message}", c, "Spieler"))),
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Tabliste"), mcBox(wrFill(s.tabFormat || "{prefix}{name}{suffix}", c, "Spieler"))),
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Über dem Kopf"), mcBox(c.prefix + "&f" + "Spieler" + c.suffix)));
+    };
+    [prefix, suffix, nameColor, chatColor].forEach(i => i.addEventListener("input", paint));
+    const save = async () => {
+      const payload = {
+        id: r.id, prefix: prefix.value, suffix: suffix.value, nameColor: nameColor.value, chatColor: chatColor.value,
+        weight: Math.max(0, Math.min(999, parseInt(weight.value, 10) || 0)), icon: icon.value.trim() || "PAPER",
+        chatColors: chatColors.checked, permissions: perms.value.split("\n").map(x => x.trim()).filter(Boolean)
+      };
+      if (isDefault.checked && !r.default) payload.default = true;
+      if (await wrCmd("rank " + wrB64(payload), "Rang gespeichert")) closeModal();
+    };
+    m.replaceChildren(
+      el("h3", {}, "Rang bearbeiten: " + r.id),
+      el("div", { class: "muted" }, "Änderungen gelten sofort im Chat, in der Tabliste und über dem Kopf."),
+      pv,
+      wrField("Prefix (vor dem Namen)", prefix),
+      el("div", { class: "wr-grid" },
+        wrField("Suffix (nach dem Namen)", suffix),
+        wrField("Gewicht (0 bis 999, höher = weiter oben)", weight),
+        wrField("Namensfarbe", nameColor, wrSwatches(nameColor, paint)),
+        wrField("Chatfarbe", chatColor, wrSwatches(chatColor, paint)),
+        wrField("Symbol im Ingame-Menü (Item-Name, z. B. DIAMOND)", icon),
+        el("div", { class: "wr-checks" },
+          el("label", { class: "wr-check" }, chatColors, " Farbcodes im Chat erlaubt"),
+          el("label", { class: "wr-check" }, isDefault, r.default ? " Standard-Rang" : " Zum Standard-Rang machen"))),
+      wrField("Rechte", perms),
+      el("div", { class: "hint" }, "Über dem Kopf kann der Name nur eine der 16 Standardfarben haben, dort nimmt Minecraft die ähnlichste."),
+      el("div", { class: "modal-actions" },
+        el("button", { class: "btn", onclick: closeModal }, "Abbrechen"),
+        el("button", { class: "btn primary", onclick: save }, "Speichern")));
+    paint();
+    $("#modal-backdrop").classList.remove("hidden");
+  }
+
+  // ---- Spieler
+  function wrRankSelect(value) {
+    const sel = el("select", { class: "wr-select" }, (wr.data.ranks || []).map(r => {
+      const o = el("option", { value: r.id }, r.id + (r.default ? " (Standard)" : ""));
+      if (r.id === value) o.selected = true;
+      return o;
+    }));
+    return sel;
+  }
+  function wrPlayersTab() {
+    const d = wr.data;
+    const nameIn = el("input", { type: "text", placeholder: "Spielername", maxlength: 20 });
+    const addSel = wrRankSelect("");
+    const add = (e) => {
+      e.preventDefault();
+      const n = nameIn.value.trim();
+      if (!/^[A-Za-z0-9_.]{1,20}$/.test(n)) { toast("Ungültiger Spielername"); return; }
+      wrCmd("setplayer " + n + " " + addSel.value, n + " hat jetzt den Rang " + addSel.value);
+    };
+    const players = [...(d.players || [])].sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+    const byId = Object.fromEntries((d.ranks || []).map(r => [r.id, r]));
+    const rows = players.map(p => {
+      const sel = wrRankSelect(p.rank);
+      sel.addEventListener("change", () => wrCmd("setplayer " + p.name + " " + sel.value, p.name + " hat jetzt den Rang " + sel.value));
+      const r = byId[p.rank] || { prefix: "", suffix: "", nameColor: "&f" };
+      return el("tr", {},
+        el("td", {}, el("span", { class: "dot" + (p.online ? " on" : ""), title: p.online ? "online" : "offline" })),
+        el("td", {}, mcBox(wrFill("{prefix}{name}{suffix}", r, p.name), "inline")),
+        el("td", { class: "right" }, sel));
+    });
+    return [
+      el("form", { class: "card card-body", onsubmit: add },
+        el("div", { class: "mod-h" }, "Spieler einen Rang geben"),
+        el("div", { class: "inline wr-inline" }, nameIn, addSel, el("button", { class: "btn primary", type: "submit" }, "Setzen")),
+        el("div", { class: "hint" }, "Geht auch für Spieler, die gerade offline sind. Wer keinen eigenen Rang hat, bekommt den Standard-Rang.")),
+      el("div", { class: "card", style: "margin-top:14px" }, el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Spieler"), el("th", { class: "right" }, "Rang"))),
+        el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { colspan: 3, class: "empty" }, "Noch keine Spieler mit eigenem Rang und niemand online."))))))
+    ];
+  }
+
+  // ---- Einstellungen
+  function wrSettingsTab() {
+    const s = wr.data.settings || {};
+    const sample = wrSample();
+    const chk = (v) => { const i = el("input", { type: "checkbox" }); i.checked = !!v; return i; };
+    const txt = (v) => { const i = el("input", { type: "text" }); i.value = v || ""; return i; };
+    const area = (lines) => { const t = el("textarea", { class: "wr-ta", rows: 3 }); t.value = (lines || []).join("\n"); return t; };
+    const chatOn = chk(s.chatEnabled), tabOn = chk(s.tabEnabled), tagOn = chk(s.nametagEnabled);
+    const chatF = txt(s.chatFormat), tabF = txt(s.tabFormat), msgP = txt(s.messagePrefix);
+    const header = area(s.header), footer = area(s.footer);
+    const ticks = el("input", { type: "number", min: 10, max: 200 }); ticks.value = s.updateTicks || 20;
+    const pChat = el("div"), pTab = el("div"), pHead = el("div"), pFoot = el("div"), pMsg = el("div");
+    const lines = (t) => t.value.split("\n");
+    const paint = () => {
+      pChat.replaceChildren(mcBox(wrFill(chatF.value, sample, "Spieler")));
+      pTab.replaceChildren(mcBox(wrFill(tabF.value, sample, "Spieler")));
+      pHead.replaceChildren(el("div", { class: "mc center" }, ...lines(header).map(l => el("div", {}, mcRender(wrFill(l, sample, "Spieler")), "\u200b"))));
+      pFoot.replaceChildren(el("div", { class: "mc center" }, ...lines(footer).map(l => el("div", {}, mcRender(wrFill(l, sample, "Spieler")), "\u200b"))));
+      pMsg.replaceChildren(mcBox(msgP.value + "&7Beispiel-Meldung"));
+    };
+    [chatF, tabF, header, footer, msgP].forEach(i => i.addEventListener("input", paint));
+    const save = (e) => {
+      e.preventDefault();
+      wrCmd("settings " + wrB64({
+        chatEnabled: chatOn.checked, chatFormat: chatF.value, tabEnabled: tabOn.checked, tabFormat: tabF.value,
+        nametagEnabled: tagOn.checked, header: lines(header), footer: lines(footer),
+        updateTicks: Math.max(10, Math.min(200, parseInt(ticks.value, 10) || 20)), messagePrefix: msgP.value
+      }), "Einstellungen gespeichert");
+    };
+    paint();
+    return [el("form", { class: "card card-body wr-settings", onsubmit: save },
+      el("div", { class: "wr-checks" },
+        el("label", { class: "wr-check" }, chatOn, " Rang im Chat"),
+        el("label", { class: "wr-check" }, tabOn, " Tabliste"),
+        el("label", { class: "wr-check" }, tagOn, " Rang über dem Kopf")),
+      wrField("Chat-Format ({message} = Nachricht, {chatcolor} = Chatfarbe des Rangs)", chatF, pChat),
+      wrField("Name in der Tabliste", tabF, pTab),
+      wrField("Tab oben (eine Zeile pro Zeile)", header, pHead),
+      wrField("Tab unten (eine Zeile pro Zeile)", footer, pFoot),
+      el("div", { class: "wr-grid" },
+        wrField("Aktualisierung in Ticks (20 = 1 Sekunde)", ticks),
+        wrField("Prefix vor Plugin-Meldungen", msgP, pMsg)),
+      el("div", { class: "hint" }, "Platzhalter: {prefix} {name} {suffix} {rank} {player} {online} {max} {ping} {tps} {world} {time} {date}"),
+      el("div", { class: "modal-actions" }, el("button", { class: "btn primary", type: "submit" }, "Speichern")))];
+  }
+
+  // ---- Keys & Rechte
+  function wrKeysTab() {
+    const nameIn = el("input", { type: "text", maxlength: 60, placeholder: "z. B. WinterferienRP" });
+    const maxIn = el("input", { type: "number", min: 0, max: 1000 }); maxIn.value = 1;
+    const daysIn = el("input", { type: "number", min: 0, max: 36500 }); daysIn.value = 0;
+    const create = (e) => {
+      e.preventDefault();
+      act(() => api("/api/admin/keys", { name: nameIn.value.trim(), maxServers: parseInt(maxIn.value, 10) || 0,
+        days: parseInt(daysIn.value, 10) || 0, product: "winterranks" }), "Key erstellt");
+    };
+    const keys = wrKeys();
+    const cards = keys.map(k => {
+      const st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
+      const who = el("input", { type: "text", placeholder: "Spielername", maxlength: 20 });
+      const ops = el("input", { type: "checkbox" }); ops.checked = k.opsAllowed !== false;
+      ops.addEventListener("change", () => act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { opsAllowed: ops.checked }),
+        ops.checked ? "OPs dürfen /rang benutzen" : "OPs dürfen /rang nicht mehr benutzen"));
+      const admins = k.rankAdmins || [];
+      return el("div", { class: "card card-body wr-key" },
+        el("div", { class: "wr-key-top" },
+          el("div", {}, el("div", { class: "mod-h", style: "margin:0" }, k.name || "Ohne Name"),
+            el("span", { class: "mono copy", title: "Klicken zum Kopieren", onclick: () => copy(k.key) }, k.key)),
+          el("span", { class: "badge " + st[1] }, st[0]),
+          el("span", { class: "muted" }, k.serversOnline + " online \u00B7 " + (k.maxServers ? "max. " + k.maxServers : "unbegrenzt")
+            + " \u00B7 läuft ab: " + (k.expiresAt ? fmtDate(k.expiresAt) : "nie")),
+          el("div", { style: "flex:1" }),
+          el("span", { class: "actions" },
+            el("button", { class: "btn small", title: "WinterRanks-JAR mit diesem Key herunterladen", onclick: () => download(k.key) }, "JAR"),
+            k.active
+              ? el("button", { class: "btn small danger", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: false }), "Key deaktiviert") }, "Deaktivieren")
+              : el("button", { class: "btn small", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: true }), "Key aktiviert") }, "Aktivieren"),
+            el("button", { class: "btn small danger", onclick: () => { if (confirm("Key wirklich löschen? Server mit diesem Key laufen danach nicht mehr.")) act(() => api("/api/admin/keys/" + enc(k.key) + "/delete", {}), "Key gelöscht"); } }, "Löschen"))),
+        el("div", { class: "wr-perm" },
+          el("div", { class: "mod-h" }, "Wer darf ingame /rang benutzen?"),
+          admins.length
+            ? el("div", { class: "wr-chips" }, admins.map(n => el("span", { class: "wr-chip" }, n,
+                el("button", { type: "button", title: "Recht entfernen", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { remove: n }), n + " entfernt") }, "\u00D7"))))
+            : el("div", { class: "muted", style: "margin-bottom:8px" }, "Noch niemand eingetragen."),
+          el("form", { class: "inline wr-inline", onsubmit: (e) => {
+            e.preventDefault();
+            const n = who.value.trim();
+            if (!/^[A-Za-z0-9_.]{1,20}$/.test(n)) { toast("Ungültiger Spielername"); return; }
+            act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { add: n }), n + " darf jetzt /rang benutzen");
+          } }, who, el("button", { class: "btn primary", type: "submit" }, "Erlauben")),
+          el("label", { class: "wr-check", style: "margin-top:10px" }, ops, " Alle OPs dürfen /rang auch benutzen"),
+          el("div", { class: "hint" }, "Gilt sofort auf allen Servern mit diesem Key. Die Konsole darf immer.")));
+    });
+    return [
+      el("form", { class: "card card-body", onsubmit: create },
+        el("div", { class: "mod-h" }, "Neuer WinterRanks-Key"),
+        el("div", { class: "form-row" },
+          wrField("Name (z. B. Server)", nameIn), wrField("Max. Server (0 = unbegrenzt)", maxIn),
+          wrField("Laufzeit in Tagen (0 = unbegrenzt)", daysIn), el("button", { class: "btn primary", type: "submit" }, "Key erstellen")),
+        el("div", { class: "hint" }, "Danach mit \u201EJAR\u201C das Plugin herunterladen: Key und Panel-Adresse sind schon eingebaut. Schon installiert? Dann reicht ingame /rang key <Key> (als OP oder in der Konsole).")),
+      ...(cards.length ? cards : [el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine WinterRanks-Keys.")])
+    ];
   }
 
   // ---------------------------------------------------------------- Zwei-Faktor (TOTP)

@@ -142,3 +142,21 @@ Andere Spigot-Version: `./gradlew build -PspigotApiVersion=26.4-R0.1-SNAPSHOT`
 * Java-Plugins lassen sich dekompilieren. Wer sich Mühe gibt, kann die Lizenzprüfung entfernen.
   Das Key-System hält normale Nutzer ab, ist aber kein unknackbarer Schutz.
 * Folia wird nicht unterstützt.
+
+---
+
+## WinterRanks (Ränge für Chat, Tab und Nametag)
+
+Zweites Plugin im Ordner `winterranks/`, im Panel als Modul **WinterRanks**.
+
+1. Im Panel unter **WinterRanks → Keys & Rechte** einen Key erstellen (Keys fangen mit `WR-` an).
+2. Mit **JAR** das Plugin herunterladen: Panel-Adresse und Key sind schon eingebaut.
+   Ist WinterRanks schon installiert, reicht ingame (als OP) oder in der Konsole: `rang key <Key>`.
+3. Danach kannst du im Panel Ränge (mit Live-Farbvorschau, Hex und Verläufe), Spieler-Ränge
+   und Einstellungen bearbeiten. Änderungen wirken sofort auf dem Server.
+4. Unter **Keys & Rechte** legst du pro Key fest, **wer ingame `/rang` benutzen darf**
+   (Spielernamen und optional alle OPs). Die Konsole darf immer.
+
+Ohne gültigen Key bleibt WinterRanks inaktiv (kein Prefix im Chat, in der Tab und über dem Kopf).
+Ist das Panel kurz nicht erreichbar, läuft ein bereits freigeschaltetes Plugin bis zu 6 Stunden weiter.
+WinterRanks-Keys und -Server erscheinen nur im Modul WinterRanks, der globale AntiXray-Schalter gilt nicht für WinterRanks.

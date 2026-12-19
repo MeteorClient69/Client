@@ -20,12 +20,17 @@ tasks.withType<JavaCompile>().configureEach {
 // Die fertige Plugin-JAR wird in den Lizenz-Server eingebettet, damit das Panel
 // sie pro Key mit eingebauter Adresse ausliefern kann.
 evaluationDependsOn(":plugin")
+evaluationDependsOn(":winterranks")
 val pluginJar = project(":plugin").tasks.named<Jar>("jar")
+val winterRanksJar = project(":winterranks").tasks.named<Jar>("jar")
 
 tasks.processResources {
-    dependsOn(pluginJar)
+    dependsOn(pluginJar, winterRanksJar)
     from(pluginJar.flatMap { it.archiveFile }) {
         rename { "antixray-plugin.jar" }
+    }
+    from(winterRanksJar.flatMap { it.archiveFile }) {
+        rename { "winterranks-plugin.jar" }
     }
 }
 

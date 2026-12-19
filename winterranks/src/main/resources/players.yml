@@ -1,0 +1,5 @@
+# Wer welchen Rang hat. Am einfachsten ingame mit /rang > Spieler oder /rang set <Name> <Rang>.
+players:
+  12af627d-29db-416b-8cb8-168fbc12fcaa:
+    rank: prompter
+    name: QuixTHEBLACK
