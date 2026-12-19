@@ -1557,7 +1557,7 @@
   }
 
   function openInv(sid, name) {
-    if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) { toast("Ungültiger Spielername"); return; }
+    if (!/^[A-Za-z0-9_.]{1,24}$/.test(name)) { toast("Ungültiger Spielername"); return; }
     let view = "inv", snap = { inv: {}, ender: {} }, selected = null, palAmt = 1;
     const back = el("div", { class: "inv-backdrop" });
     const esc = (e) => { if (e.key === "Escape") close(); };
@@ -1685,7 +1685,7 @@
   function spectate(target, run) {
     const admin = prompt("Dein eigener In-Game-Name (du musst online sein). Du wirst in den Zuschauer-Modus versetzt und folgst " + target + ":");
     if (!admin) return;
-    if (!/^[A-Za-z0-9_]{1,16}$/.test(admin)) { toast("Ungültiger Name"); return; }
+    if (!/^[A-Za-z0-9_.]{1,24}$/.test(admin)) { toast("Ungültiger Name"); return; }
     run("gamemode spectator " + admin);
     run("spectate " + target + " " + admin);
     toast("Zuschauen gestartet. Mit /spectate beenden.");

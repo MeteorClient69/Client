@@ -536,7 +536,7 @@ public final class LicenseServer {
                     String add = Json.str(req, "add", "").trim().toLowerCase();
                     String remove = Json.str(req, "remove", "").trim().toLowerCase();
                     if (!add.isEmpty()) {
-                        if (!add.matches("[a-z0-9_]{1,16}")) throw new IllegalArgumentException("Ungültiger Spielername");
+                        if (!add.matches("[a-z0-9_.]{1,24}")) throw new IllegalArgumentException("Ungültiger Spielername");
                         if (k.bypass.add(add)) store.event("key", "AntiXray für Spieler " + add + " aus (Key " + label + ")");
                     }
                     if (!remove.isEmpty() && k.bypass.remove(remove)) {
