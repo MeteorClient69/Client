@@ -71,6 +71,12 @@ final class Store {
         int maxServers;   // 0 = unbegrenzt
         /** Spieler (klein geschrieben), bei denen AntiXray aus ist (sie sehen alle Erze). */
         final java.util.LinkedHashSet<String> bypass = new java.util.LinkedHashSet<>();
+        /** Für welches Plugin der Key gilt: "antixray" oder "winterranks". */
+        String product = "antixray";
+        /** WinterRanks: Spieler (klein geschrieben), die ingame /rang benutzen dürfen. */
+        final java.util.LinkedHashSet<String> rankAdmins = new java.util.LinkedHashSet<>();
+        /** WinterRanks: dürfen OPs /rang zusätzlich benutzen? */
+        boolean opsAllowed = true;
 
         Map<String, Object> toJson() {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -81,6 +87,9 @@ final class Store {
             m.put("expiresAt", expiresAt);
             m.put("maxServers", maxServers);
             m.put("bypass", new ArrayList<>(bypass));
+            m.put("product", product);
+            m.put("rankAdmins", new ArrayList<>(rankAdmins));
+            m.put("opsAllowed", opsAllowed);
             return m;
         }
 
@@ -95,6 +104,11 @@ final class Store {
             if (m.get("bypass") instanceof List<?> l) {
                 for (Object o : l) if (o instanceof String bp && !bp.isBlank()) k.bypass.add(bp.toLowerCase());
             }
+            k.product = productOf(Json.str(m, "product", "antixray"));
+            if (m.get("rankAdmins") instanceof List<?> l) {
+                for (Object o : l) if (o instanceof String ra && !ra.isBlank()) k.rankAdmins.add(ra.toLowerCase());
+            }
+            k.opsAllowed = Json.bool(m, "opsAllowed", true);
             return k;
         }
     }
@@ -116,6 +130,8 @@ final class Store {
         long lastSeen;
         String lastStatus = "";
         boolean adminPanel;
+        /** Welches Plugin sich meldet: "antixray" oder "winterranks". */
+        String product = "antixray";
         final List<String> playerNames = new ArrayList<>();
         // Live-Karte + Live-Monitor: nur im Speicher, nicht gespeichert.
         long liveAt;
@@ -144,6 +160,7 @@ final class Store {
             m.put("lastSeen", lastSeen);
             m.put("lastStatus", lastStatus);
             m.put("adminPanel", adminPanel);
+            m.put("product", product);
             m.put("playerNames", new ArrayList<>(playerNames));
             return m;
         }
@@ -166,6 +183,7 @@ final class Store {
             s.lastSeen = Json.num(m, "lastSeen", 0);
             s.lastStatus = Json.str(m, "lastStatus", "");
             s.adminPanel = Json.bool(m, "adminPanel", false);
+            s.product = productOf(Json.str(m, "product", "antixray"));
             if (m.get("playerNames") instanceof List<?> l) {
                 for (Object o : l) if (o instanceof String ps) s.playerNames.add(ps);
             }
@@ -462,8 +480,17 @@ final class Store {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /** Bekannte Produkte. Alles Unbekannte gilt als AntiXray (ältere Daten und Plugins). */
+    static String productOf(String p) {
+        return "winterranks".equals(p) ? "winterranks" : "antixray";
+    }
+
     static String newKeyString() {
-        StringBuilder b = new StringBuilder("AX");
+        return newKeyString("AX");
+    }
+
+    static String newKeyString(String prefix) {
+        StringBuilder b = new StringBuilder(prefix);
         for (int g = 0; g < 4; g++) {
             b.append('-');
             for (int c = 0; c < 5; c++) b.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));

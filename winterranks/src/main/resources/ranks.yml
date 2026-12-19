@@ -1,0 +1,84 @@
+# Ränge. Am einfachsten ingame mit /rang bearbeiten.
+# weight: höher = wichtiger und weiter oben in der Tabliste (0 bis 999)
+# permissions: Rechte für den Rang, mit - davor wird ein Recht verboten
+ranks:
+  owner:
+    prefix: '&4ᴏᴡɴᴇʀ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 100
+    icon: NETHERITE_BLOCK
+    default: false
+    chat-colors: true
+    permissions: []
+  admin:
+    prefix: '&cᴀᴅᴍɪɴ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 90
+    icon: REDSTONE_BLOCK
+    default: false
+    chat-colors: true
+    permissions: []
+  mod:
+    prefix: '&9ᴍᴏᴅ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 80
+    icon: LAPIS_BLOCK
+    default: false
+    chat-colors: true
+    permissions: []
+  helper:
+    prefix: '&eʜᴇʟᴘᴇʀ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 70
+    icon: GOLD_BLOCK
+    default: false
+    chat-colors: false
+    permissions: []
+  builder:
+    prefix: '&2ʙᴜɪʟᴅᴇʀ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 60
+    icon: BRICKS
+    default: false
+    chat-colors: false
+    permissions: []
+  prompter:
+    prefix: '&bᴘʀᴏᴍᴘᴛᴇʀ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 50
+    icon: DIAMOND_BLOCK
+    default: false
+    chat-colors: false
+    permissions: []
+  vip:
+    prefix: '&6ᴠɪᴘ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 40
+    icon: GOLD_INGOT
+    default: false
+    chat-colors: false
+    permissions: []
+  spieler:
+    prefix: '&7ꜱᴘɪᴇʟᴇʀ &8┃ '
+    suffix: ''
+    name-color: '&f'
+    chat-color: '&f'
+    weight: 0
+    icon: GRASS_BLOCK
+    default: true
+    chat-colors: false
+    permissions: []
