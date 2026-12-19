@@ -137,6 +137,31 @@ public final class LicenseServer {
         send(ex, 200, "image/png", data);
     }
 
+    // Stockfish als WebAssembly: rechnet direkt im Browser auf dem eigenen PC/Handy statt auf dem Server.
+    private final java.util.Map<String, byte[]> engineCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void serveEngine(HttpExchange ex, String name) throws IOException {
+        String type = switch (name) {
+            case "stockfish.js" -> "text/javascript; charset=utf-8";
+            case "stockfish.wasm" -> "application/wasm";
+            case "COPYING.txt", "README.txt" -> "text/plain; charset=utf-8";
+            default -> null;
+        };
+        if (type == null) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        byte[] data = engineCache.computeIfAbsent(name, n -> {
+            try { return resource("/web/engine/" + n); } catch (IOException e) { return NO_ICON; }
+        });
+        if (data == NO_ICON) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        ex.getResponseHeaders().set("Cache-Control", "public, max-age=86400");
+        send(ex, 200, type, data);
+    }
+
     void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 64);
         server.createContext("/", this::handle);
@@ -176,6 +201,8 @@ public final class LicenseServer {
                 send(ex, 200, "text/html; charset=utf-8", panelHtml);
             } else if (path.equals("/health") || path.equals("/healthz")) {
                 send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
+            } else if (path.startsWith("/engine/") && (method.equals("GET") || method.equals("HEAD"))) {
+                serveEngine(ex, path.substring("/engine/".length()));
             } else if (path.startsWith("/items/") && (method.equals("GET") || method.equals("HEAD"))) {
                 serveItem(ex, path.substring("/items/".length()));
             } else if (path.equals("/api/check") && method.equals("POST")) {

@@ -545,6 +545,7 @@
   .cz-sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .cz-sq.l { background: #dee3e6; } .cz-sq.d { background: #8ca2ad; }
   .cz-sq.hl::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cz-sq.uns::before { content: ""; position: absolute; inset: 2px; border: 2px dashed var(--warn, #e0a030); border-radius: 4px; z-index: 2; pointer-events: none; }
   .cz-sq img { width: 92%; height: 92%; pointer-events: none; position: relative; z-index: 1; }
   .cz-co { position: absolute; font-size: 10px; font-weight: 700; z-index: 2; pointer-events: none; line-height: 1; }
   .cz-co.f { left: 3px; bottom: 2px; } .cz-co.r { right: 3px; top: 2px; }
@@ -2084,11 +2085,17 @@
         <div>
           <section class="card card-body">
             <div class="cz-photo">
+              <button class="btn primary" type="button" id="cz-scrbtn">🖥️ Bildschirm</button>
+              <button class="btn hidden" type="button" id="cz-scrstop" aria-label="Bildschirmfreigabe beenden" title="Freigabe beenden" style="flex:0 0 auto">■</button>
               <button class="btn primary" type="button" id="cz-livebtn">🎯 Live</button>
               <label class="btn" for="cz-cam">📷 Foto</label>
               <label class="btn" for="cz-gal">🖼️ Galerie</label>
               <input id="cz-cam" type="file" accept="image/*" capture="environment">
               <input id="cz-gal" type="file" accept="image/*">
+            </div>
+            <div class="seg" style="display:flex;margin-top:10px" id="cz-me">
+              <button type="button" data-me="w" style="flex:1">Ich spiele Weiss</button>
+              <button type="button" data-me="b" style="flex:1">Ich spiele Schwarz</button>
             </div>
             <div id="cz-recmsg"></div>
             <div class="hint" style="margin-top:12px">Welchen Zug willst du sehen?</div>
@@ -2096,7 +2103,7 @@
             <div class="cz-row">
               <button class="btn primary" type="button" id="cz-go" style="flex:3">🔍 Zug finden</button>
               <select id="cz-time" aria-label="Denkzeit" style="flex:1">
-                <option value="1000">1 s</option><option value="2000" selected>2 s</option><option value="4000">4 s</option>
+                <option value="500">0.5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="4000">4 s</option>
               </select>
             </div>
             <div id="cz-result"></div>
@@ -2155,6 +2162,13 @@
     });
     document.body.append(czq("cz-camov"));
     czq("cz-livebtn").addEventListener("click", () => czOpenCam(true));
+    czq("cz-me").querySelectorAll("button").forEach(b => b.addEventListener("click", () => czSetMe(b.dataset.me)));
+    czSetMe(cz.me);
+    if (czCanScreen()) {
+      czq("cz-livebtn").classList.remove("primary");
+      czq("cz-scrbtn").addEventListener("click", czScreen);
+      czq("cz-scrstop").addEventListener("click", czScreenStop);
+    } else czq("cz-scrbtn").remove();
     czq("cz-rescan").addEventListener("click", () => { cz.live.paused = false; czLiveScan(); });
     czq("cz-liveturn").addEventListener("click", () => { cz.turn = cz.turn === "w" ? "b" : "w"; czRender(); czLiveAnalyze(); });
     const llv = czq("cz-livelv");
@@ -2185,6 +2199,7 @@
     if (!cz.pos) cz.pos = czParse(CZ_START);
     if (!cz.built) czBuild();
     czRender();
+    czSfStart().catch(() => {});
     if (cz.recOk === null) {
       api("/api/admin/chess/info").then(d => {
         cz.recOk = !!d.recognition;
@@ -2199,7 +2214,7 @@
     for (let i = 0; i < 64; i++) {
       const vr = Math.floor(i / 8), vf = i % 8;
       const r = cz.flipped ? 7 - vr : vr, f = cz.flipped ? 7 - vf : vf;
-      const d = el("div", { class: "cz-sq " + ((r + f) % 2 ? "d" : "l") + (cz.hl.includes(czSq(r, f)) ? " hl" : ""), role: "gridcell", "aria-label": czSq(r, f) + (cz.pos[r][f] ? " " + cz.pos[r][f] : "") });
+      const d = el("div", { class: "cz-sq " + ((r + f) % 2 ? "d" : "l") + (cz.hl.includes(czSq(r, f)) ? " hl" : "") + ((cz.unsure || []).includes(czSq(r, f)) ? " uns" : ""), role: "gridcell", "aria-label": czSq(r, f) + (cz.pos[r][f] ? " " + cz.pos[r][f] : "") });
       if (cz.pos[r][f]) d.append(el("img", { src: CZ_PIECE(cz.pos[r][f]), alt: "" }));
       if (vf === 0) d.append(el("span", { class: "cz-co r", style: "left:3px;right:auto" }, String(8 - r)));
       if (vr === 7) d.append(el("span", { class: "cz-co f", style: "left:auto;right:3px" }, "abcdefgh"[f]));
@@ -2217,7 +2232,7 @@
     czArrows();
   }
 
-  function czStale() { cz.pick = 0; cz.lines = []; cz.hl = []; const r = czq("cz-result"); if (r) r.replaceChildren(); czEval(null); }
+  function czStale() { cz.unsure = []; cz.pick = 0; cz.lines = []; cz.hl = []; const r = czq("cz-result"); if (r) r.replaceChildren(); czEval(null); }
 
   function czArrows() {
     const svg = czq("cz-arrows");
@@ -2288,9 +2303,10 @@
     if (cz.busy) return;
     const btn = czq("cz-go"), box = czq("cz-result");
     cz.busy = true; btn.disabled = true; btn.innerHTML = '<span class="cz-spin"></span> Stockfish rechnet…';
+    czLearnFromEdits();
     const fen = czFen();
     try {
-      const d = await api("/api/admin/chess/analyze", { fen, millis: +czq("cz-time").value, lines: 8 });
+      const d = await czEngine(fen, +czq("cz-time").value, 8);
       if (!d.lines || !d.lines.length) {
         cz.lines = []; czEval(null); czRender();
         box.innerHTML = '<div class="cz-msg">' + (d.bestmove === "(none)" ? "Keine Züge möglich: Matt oder Patt." : "Keine Analyse erhalten.") + "</div>";
@@ -2352,6 +2368,16 @@
   }
 
   // Live-Kamera direkt im Panel
+  // Eigene Farbe: bestimmt Brettausrichtung und wer nach einem Scan am Zug ist
+  cz.me = "w";
+  try { cz.me = localStorage.getItem("cz_me") === "b" ? "b" : "w"; } catch (_) {}
+  cz.flipped = cz.me === "b"; cz.turn = cz.me;
+  function czSetMe(c) {
+    const changed = cz.me !== c;
+    cz.me = c; try { localStorage.setItem("cz_me", c); } catch (_) {}
+    czq("cz-me").querySelectorAll("button").forEach(b => b.classList.toggle("on-active", b.dataset.me === c));
+    if (changed) { cz.flipped = c === "b"; cz.scr.flip = cz.flipped; cz.turn = c; czStale(); czRender(); }
+  }
   function czSetLevel(id) {
     cz.level = id; try { localStorage.setItem("cz_level", id); } catch (_) {}
     document.querySelectorAll(".cz-levels button").forEach(x => x.classList.toggle("on-active", x.dataset.lv === id));
@@ -2495,7 +2521,7 @@
     czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
     czq("cz-camhint").textContent = "Stockfish rechnet…";
     try {
-      const d = await api("/api/admin/chess/analyze", { fen, millis: 1200, lines: 8 });
+      const d = await czEngine(fen, 1000, 8);
       if (!d.lines || !d.lines.length) { cz.lines = []; czq("cz-ar").innerHTML = ""; czLiveCard("Keine Züge möglich: Matt oder Patt."); return; }
       cz.lines = d.lines; cz.fen = fen; cz.san = d.lines.map(l => czSan(fen, l.pv));
       czLiveShow();
@@ -2532,13 +2558,382 @@
       + czLabel(line, pick.idx) + " · " + czEvalText(line) + lossTxt + "</div>");
   }
 
+  // ---------------- Stockfish direkt im Browser (WebAssembly): rechnet auf dem eigenen Gerät, ohne Umweg über Render
+  const czSF = { w: null, ready: null, chain: Promise.resolve(), fails: 0, broken: false };
+  function czSfStart() {
+    if (czSF.ready) return czSF.ready;
+    czSF.ready = new Promise((res, rej) => {
+      let w;
+      try { w = new Worker("/engine/stockfish.js"); } catch (e) { rej(e); return; }
+      const t = setTimeout(() => { w.terminate(); rej(new Error("Engine lädt nicht")); }, 25000);
+      w.onerror = () => { clearTimeout(t); w.terminate(); rej(new Error("Engine-Fehler")); };
+      w.onmessage = e => {
+        const s = String(e.data);
+        if (s === "uciok") { w.postMessage("setoption name Hash value 64"); w.postMessage("isready"); }
+        else if (s === "readyok") { clearTimeout(t); czSF.w = w; czSF.fails = 0; res(w); }
+      };
+      w.postMessage("uci");
+    });
+    czSF.ready.catch(() => { czSF.ready = null; if (++czSF.fails >= 2) czSF.broken = true; });
+    return czSF.ready;
+  }
+  function czSfReset() { if (czSF.w) czSF.w.terminate(); czSF.w = null; czSF.ready = null; }
+  function czLocal(fen, millis, lines) {
+    const run = () => czSfStart().then(w => new Promise((res, rej) => {
+      const black = fen.split(" ")[1] === "b", best = new Map();
+      const guard = setTimeout(() => { czSfReset(); rej(new Error("Engine hängt")); }, millis + 8000);
+      w.onerror = () => { clearTimeout(guard); czSfReset(); rej(new Error("Engine abgestürzt")); };
+      w.onmessage = e => {
+        const s = String(e.data);
+        if (s.startsWith("bestmove")) {
+          clearTimeout(guard);
+          res({ bestmove: s.split(" ")[1], lines: [...best.keys()].sort((a, b) => a - b).map(k => best.get(k)), local: true });
+          return;
+        }
+        if (!s.startsWith("info") || s.indexOf(" pv ") < 0 || /bound/.test(s)) return;
+        const sc = / score (cp|mate) (-?\d+)/.exec(s), pv = / pv (.+)$/.exec(s);
+        if (!sc || !pv) return;
+        const mp = / multipv (\d+)/.exec(s), dp = / depth (\d+)/.exec(s);
+        const moves = pv[1].trim().split(" ").filter(m => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)).slice(0, 12);
+        if (!moves.length) return;
+        best.set(mp ? +mp[1] : 1, { depth: dp ? +dp[1] : 0, scoreType: sc[1], score: black ? -sc[2] : +sc[2], pv: moves });
+      };
+      w.postMessage("setoption name MultiPV value " + lines);
+      w.postMessage("position fen " + fen);
+      w.postMessage("go movetime " + millis);
+    }));
+    const p = czSF.chain.then(run, run);
+    czSF.chain = p.catch(() => {});
+    return p;
+  }
+  // Unmögliche Stellungen abfangen, bevor die Engine sie bekommt
+  function czPosError(fen) {
+    const rows = fen.split(" ")[0].split("/");
+    let wk = 0, bk = 0;
+    for (let r = 0; r < 8; r++) for (const c of rows[r]) {
+      if (c === "K") wk++; if (c === "k") bk++;
+      if ((c === "P" || c === "p") && (r === 0 || r === 7)) return "Bauern dürfen nicht auf Reihe 1 oder 8 stehen.";
+    }
+    if (wk !== 1 || bk !== 1) return "Es braucht genau einen weissen und einen schwarzen König.";
+    if (czOtherInCheck(fen)) return "Die Seite, die nicht am Zug ist, steht im Schach. Stimmt „am Zug“?";
+    return "";
+  }
+  function czOtherInCheck(fen) {
+    if (!cz.ChessLib) return false;
+    const p = fen.split(" ");
+    try { return new cz.ChessLib(p[0] + " " + (p[1] === "w" ? "b" : "w") + " - - 0 1").inCheck(); } catch (_) { return false; }
+  }
+  async function czEngine(fen, millis, lines) {
+    const err = czPosError(fen); if (err) throw new Error(err);
+    if (!czSF.broken && typeof Worker === "function" && typeof WebAssembly === "object") {
+      try { return await czLocal(fen, millis, lines); } catch (e) { console.warn("Lokale Engine:", e); }
+    }
+    return api("/api/admin/chess/analyze", { fen, millis, lines });
+  }
+
+  // ---------------- Brett-Erkennung ohne KI: findet digitale Bretter (Bildschirm, Screenshot) und erkennt die Figuren lokal
+  const CZ_CELL = 40, CZ_IN = 4, CZ_FN = CZ_CELL - 2 * CZ_IN;            // Pixel pro Feld beim Ausschneiden, Rand, Merkmalsgrösse
+  const czCd = (d, a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]);
+
+  // Farbstrecken entlang einer Linie: [start, länge, r, g, b, ...]
+  function czRuns(d, off, step, n) {
+    const runs = []; let s = 0, o = off, cr = d[o], cg = d[o + 1], cb = d[o + 2];
+    for (let i = 1; i < n; i++) {
+      o += step;
+      if (Math.abs(d[o] - cr) + Math.abs(d[o + 1] - cg) + Math.abs(d[o + 2] - cb) <= 30) continue;
+      runs.push(s, i - s, cr, cg, cb); s = i; cr = d[o]; cg = d[o + 1]; cb = d[o + 2];
+    }
+    runs.push(s, n - s, cr, cg, cb);
+    return runs;
+  }
+  // Abwechselnd gefärbte, gleich lange Strecken = Felder einer Brettreihe. Stimmt für mögliche Brettanfänge ab.
+  function czVote(runs, minL, votes) {
+    const L = [];
+    for (let k = 0; k < runs.length; k += 5) if (runs[k + 1] >= minL) L.push(k);
+    const cd = (a, b) => Math.abs(runs[a + 2] - runs[b + 2]) + Math.abs(runs[a + 3] - runs[b + 3]) + Math.abs(runs[a + 4] - runs[b + 4]);
+    let i = 0;
+    while (i < L.length) {
+      const ref = runs[L[i] + 1]; let j = i;
+      while (j + 1 < L.length && j - i < 7) {
+        const a = L[j], b = L[j + 1];
+        if (runs[b] - (runs[a] + runs[a + 1]) > 3) break;
+        if (Math.abs(runs[b + 1] - ref) > Math.max(2, ref * 0.1)) break;
+        if (cd(a, b) < 24) break;
+        if (j > i && cd(L[j - 1], b) > 45) break;
+        j++;
+      }
+      const cnt = j - i + 1;
+      if (cnt >= 5) {
+        const st = runs[L[i]], en = runs[L[j]] + runs[L[j] + 1], sz = (en - st) / cnt;
+        for (let k = 0; k <= 8 - cnt; k++) {
+          const key = Math.round(sz * 2) + ":" + Math.round((st - k * sz) / 2);
+          const v = votes.get(key);
+          if (v) { v.n++; v.x += st - k * sz; v.s += sz; } else votes.set(key, { n: 1, x: st - k * sz, s: sz });
+        }
+      }
+      i = Math.max(i + 1, j);
+    }
+  }
+  function czTop(votes, k) {
+    return [...votes.values()].sort((a, b) => b.n - a.n).slice(0, k).map(v => ({ n: v.n, x: v.x / v.n, s: v.s / v.n }));
+  }
+  // Prüft, ob an (x, y) mit Feldgrösse s wirklich ein 8x8-Schachmuster liegt. Ergebnis: Anzahl passender Felder (max. 64).
+  function czGridScore(img, x, y, sx, sy) {
+    const { data: d, width: W, height: H } = img;
+    if (x < -1 || y < -1 || x + 8 * sx > W + 1 || y + 8 * sy > H + 1) return 0;
+    const px = (X, Y) => (Math.min(H - 1, Math.max(0, Math.round(Y))) * W + Math.min(W - 1, Math.max(0, Math.round(X)))) * 4;
+    const cols = [];
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const c = [.12, .88].flatMap(a => [.12, .88].map(b => px(x + (f + a) * sx, y + (r + b) * sy)));
+      const ch = i => { const v = c.map(o => d[o + i]).sort((p, q) => p - q); return (v[1] + v[2]) / 2; };
+      cols.push([ch(0), ch(1), ch(2)]);
+    }
+    const med = par => [0, 1, 2].map(i => { const v = cols.filter((_, k) => ((k >> 3) + (k & 7)) % 2 === par).map(c => c[i]).sort((p, q) => p - q); return v[16]; });
+    const A = med(0), B = med(1), dist = (c, m) => Math.abs(c[0] - m[0]) + Math.abs(c[1] - m[1]) + Math.abs(c[2] - m[2]);
+    if (dist(A, B) < 30) return 0;
+    let ok = 0;
+    cols.forEach((c, k) => { const own = ((k >> 3) + (k & 7)) % 2 ? B : A, oth = own === A ? B : A; if (dist(c, own) < 45 && dist(c, own) < dist(c, oth)) ok++; });
+    return ok;
+  }
+  // Sucht das Schachbrett im Bild. Ergebnis in Pixeln des übergebenen Bildes: { x, y, sx, sy, score }
+  function czFindBoard(img) {
+    const { data: d, width: W, height: H } = img, minL = Math.max(8, Math.min(W, H) / 60);
+    const vx = new Map(), vy = new Map();
+    for (let y = 0; y < H; y++) czVote(czRuns(d, y * W * 4, 4, W), minL, vx);
+    for (let x = 0; x < W; x++) czVote(czRuns(d, x * 4, W * 4, H), minL, vy);
+    let best = null;
+    for (const X of czTop(vx, 6)) for (const Y of czTop(vy, 6)) {
+      if (Math.abs(X.s - Y.s) > X.s * 0.08) continue;
+      for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const sc = czGridScore(img, X.x + dx, Y.x + dy, X.s, Y.s);
+        if (!best || sc > best.score || (sc === best.score && X.s > best.sx)) best = { x: X.x + dx, y: Y.x + dy, sx: X.s, sy: Y.s, score: sc };
+      }
+    }
+    return best && best.score >= 52 ? best : null;
+  }
+
+  // Merkmale eines Felds: Hintergrund (aus den Ecken) wird 255, Figurpixel bekommen ihre Helligkeit 0..254
+  function czFeatures(cnv) {
+    const d = cnv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 8 * CZ_CELL, 8 * CZ_CELL).data, W = 8 * CZ_CELL;
+    const out = [];
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const x0 = f * CZ_CELL, y0 = r * CZ_CELL, cs = [], e = CZ_CELL - 3, m = CZ_CELL >> 1;
+      // Feldfarbe: häufigste Farbe am Rand (Koordinaten in den Ecken stören so nicht)
+      for (const [a, b] of [[2, 2], [e, 2], [2, e], [e, e], [m, 2], [2, m], [e, m], [m, e], [10, 2], [e - 8, e]]) {
+        const o = ((y0 + b) * W + x0 + a) * 4; cs.push([d[o], d[o + 1], d[o + 2]]);
+      }
+      const near = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 30;
+      let bg = cs[0], bn = -1;
+      for (const c of cs) { const n = cs.filter(q => near(c, q)).length; if (n > bn) { bn = n; bg = c; } }
+      const ft = new Uint8Array(CZ_FN * CZ_FN); let fg = 0;
+      const c0 = Math.round(CZ_FN * 0.22), c1 = CZ_FN - c0;
+      for (let y = 0; y < CZ_FN; y++) for (let x = 0; x < CZ_FN; x++) {
+        const o = ((y0 + CZ_IN + y) * W + x0 + CZ_IN + x) * 4;
+        if (Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) < 60) ft[y * CZ_FN + x] = 255;
+        else {
+          ft[y * CZ_FN + x] = Math.min(254, Math.round(d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11));
+          if (x >= c0 && x < c1 && y >= c0 && y < c1) fg++;
+        }
+      }
+      out.push({ ft, fill: fg / ((c1 - c0) * (c1 - c0)) });
+    }
+    return out;
+  }
+  function czFDist(a, b) {
+    let t = 0;
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i], q = b[i];
+      if (p === 255 && q === 255) continue;
+      t += (p === 255 || q === 255) ? 1 : Math.min(1, Math.abs(p - q) / 110);
+    }
+    return t / a.length;
+  }
+  // Gelernte Figurenmuster (bleiben im Browser gespeichert)
+  cz.tpl = {};
+  try {
+    const raw = JSON.parse(localStorage.getItem("cz_tpl") || "{}");
+    for (const k in raw) cz.tpl[k] = raw[k].map(s => Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  } catch (_) { cz.tpl = {}; }
+  const czHasTpl = () => "KQRBNPkqrbnp".split("").filter(p => cz.tpl[p] && cz.tpl[p].length).length >= 8;
+  function czSaveTpl() {
+    const o = {};
+    for (const k in cz.tpl) o[k] = cz.tpl[k].map(a => { let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); });
+    try { localStorage.setItem("cz_tpl", JSON.stringify(o)); } catch (_) {}
+  }
+  // Ansicht (Zeile/Spalte im Bild) aus Sicht von Weiss umrechnen
+  const czV2B = (vr, vf, flip) => flip ? [7 - vr, 7 - vf] : [vr, vf];
+  function czLearn(feats, flip, pos) {
+    let n = 0;
+    feats.forEach((s, i) => {
+      const [r, f] = czV2B(i >> 3, i & 7, flip), p = pos[r][f];
+      if (!p || s.fill < 0.08) return;
+      const list = cz.tpl[p] || (cz.tpl[p] = []);
+      if (list.some(t => czFDist(t, s.ft) < 0.035)) return;
+      list.unshift(s.ft); if (list.length > 8) list.pop(); n++;
+    });
+    if (n) czSaveTpl();
+    return n;
+  }
+  function czClassify(feats) {
+    const view = [], unsure = [];
+    feats.forEach((s, i) => {
+      if (s.fill < 0.08) { view.push(""); return; }
+      let bp = "", bd = 9;
+      for (const p in cz.tpl) for (const t of cz.tpl[p]) { const dd = czFDist(t, s.ft); if (dd < bd) { bd = dd; bp = p; } }
+      view.push(bp);
+      if (bd > 0.22) unsure.push(i);
+    });
+    // Liegt Weiss unten? Weisse Figuren eher unten, schwarze eher oben.
+    let side = 0;
+    view.forEach((p, i) => { if (p) side += (p === p.toUpperCase() ? 1 : -1) * ((i >> 3) - 3.5); });
+    return { view, unsure, side };
+  }
+  function czViewToPos(view, flip) {
+    const pos = czParse("8/8/8/8/8/8/8/8");
+    view.forEach((p, i) => { const [r, f] = czV2B(i >> 3, i & 7, flip); pos[r][f] = p; });
+    return pos;
+  }
+
+  // Bild (Video, Bitmap, Canvas) nach einem Brett durchsuchen und ausschneiden
+  function czLocate(src, W, H) {
+    const s = Math.min(1, 1300 / Math.max(W, H));
+    const c = document.createElement("canvas"); c.width = Math.round(W * s); c.height = Math.round(H * s);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height);
+    const b = czFindBoard(g.getImageData(0, 0, c.width, c.height));
+    if (!b) return null;
+    const box = { x: b.x / s, y: b.y / s, w: 8 * b.sx / s, h: 8 * b.sy / s };
+    const crop = document.createElement("canvas"); crop.width = crop.height = 8 * CZ_CELL;
+    crop.getContext("2d", { willReadFrequently: true }).drawImage(src, box.x, box.y, box.w, box.h, 0, 0, crop.width, crop.height);
+    // Für die KI: Brett mit etwas Rand in guter Auflösung
+    const pad = box.w * 0.03, big = document.createElement("canvas"), bs = Math.min(1024, Math.round(box.w + 2 * pad));
+    big.width = big.height = bs;
+    big.getContext("2d").drawImage(src, box.x - pad, box.y - pad, box.w + 2 * pad, box.h + 2 * pad, 0, 0, bs, bs);
+    return { box, crop, big };
+  }
+
+  // Ein Bild scannen: erst lokal, bei Unsicherheit mit Claude (und daraus lernen)
+  cz.scr = { feats: null, flip: false, scanPos: null, prevPos: null, stream: null, video: null };
+  async function czScanSource(src, W, H, msgBox, fromScreen) {
+    const t0 = performance.now();
+    const found = czLocate(src, W, H);
+    if (!found) return null;
+    const feats = czFeatures(found.crop);
+    let pos = null, flip = cz.me === "b", how = "", unsure = [];
+    if (czHasTpl()) {
+      const c = czClassify(feats);
+      if (Math.abs(c.side) > 4) flip = c.side < 0;
+      const cand = czViewToPos(c.view, flip);
+      const kings = c.view.filter(p => p === "K").length === 1 && c.view.filter(p => p === "k").length === 1;
+      if (kings && (!c.unsure.length || !cz.recOk)) { pos = cand; unsure = c.unsure.map(i => { const [r, f] = czV2B(i >> 3, i & 7, flip); return czSq(r, f); }); how = "lokal"; }
+    }
+    if (!pos) {
+      if (!cz.recOk) {
+        cz.scr.feats = feats; cz.scr.flip = flip; cz.scr.scanPos = null;
+        throw new Error("Brett gefunden, aber die Figuren sind noch nicht gelernt. Stelle die Stellung einmal von Hand richtig ein (z. B. „Grundstellung“) und drücke „Zug finden“ – danach erkennt der Scan die Figuren selbst.");
+      }
+      msgBox.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Brett gefunden, Claude erkennt die Figuren (lernt dabei für die nächsten Scans)…</div>';
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image: found.big.toDataURL("image/jpeg", 0.9).split(",")[1] });
+      pos = czParse(d.placement);
+      flip = d.whiteSide === "oben";
+      czLearn(feats, flip, pos);
+      how = "Claude";
+    }
+    // Wer ist am Zug? Wer zuletzt gezogen hat (Vergleich mit dem letzten Scan), sonst die eigene Farbe.
+    let turn = cz.me;
+    if (cz.scr.prevPos) {
+      const movers = new Set();
+      for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = pos[r][f]; if (p && cz.scr.prevPos[r][f] !== p) movers.add(p === p.toUpperCase() ? "w" : "b"); }
+      if (movers.size === 1) turn = movers.has("w") ? "b" : "w";
+    }
+    cz.pos = pos; cz.ep = "-"; cz.turn = turn; cz.flipped = flip;
+    if (czOtherInCheck(czFen())) cz.turn = turn === "w" ? "b" : "w";
+    Object.assign(cz.scr, { feats, flip, scanPos: pos.map(r => r.slice()), prevPos: pos.map(r => r.slice()) });
+    czStale(); cz.unsure = unsure; czRender();
+    return { how, unsure: unsure.length, ms: Math.round(performance.now() - t0), fromScreen };
+  }
+  // Nach einer Korrektur von Hand: Figuren an der richtigen Stellung neu lernen
+  function czLearnFromEdits() {
+    const s = cz.scr;
+    if (!s.feats) return;
+    const same = s.scanPos && s.scanPos.every((row, r) => row.every((p, f) => p === cz.pos[r][f]));
+    if (same) return;
+    const n = czLearn(s.feats, s.flip, cz.pos);
+    s.scanPos = cz.pos.map(r => r.slice()); s.prevPos = s.scanPos.map(r => r.slice());
+    if (n) toast("Erkennung hat " + n + " Figur" + (n === 1 ? "" : "en") + " dazugelernt.");
+  }
+
+  // ---------------- Bildschirm scannen (PC): Fenster/Tab einmal freigeben, dann per Klick oder Taste S scannen
+  const czCanScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  async function czScreen() {
+    const m = czq("cz-recmsg");
+    if (!cz.scr.stream) {
+      try {
+        cz.scr.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+      } catch (e) {
+        if (e && e.name !== "NotAllowedError") m.replaceChildren(el("div", { class: "cz-msg err" }, "Bildschirmfreigabe nicht möglich (" + (e.name || e) + ")."));
+        return;
+      }
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = cz.scr.stream;
+      cz.scr.video = v; cz.scr.prevPos = null;
+      cz.scr.stream.getVideoTracks()[0].addEventListener("ended", czScreenStop);
+      try { await v.play(); } catch (_) {}
+      czScreenUi();
+      await new Promise(r => setTimeout(r, 250));
+    }
+    const v = cz.scr.video;
+    if (!v.videoWidth) await new Promise(r => setTimeout(r, 300));
+    if (!v.videoWidth) { m.replaceChildren(el("div", { class: "cz-msg err" }, "Kein Bild von der Freigabe erhalten.")); return; }
+    const btn = czq("cz-scrbtn"); btn.disabled = true;
+    try {
+      const r = await czScanSource(v, v.videoWidth, v.videoHeight, m, true);
+      if (!r) { m.replaceChildren(el("div", { class: "cz-msg warn" }, "Kein Schachbrett gefunden. Gib am besten nur das Fenster oder den Tab mit dem Brett frei, und das Brett muss ganz zu sehen sein.")); return; }
+      czScanMsg(r);
+      czAnalyze();
+    } catch (e) {
+      m.replaceChildren(el("div", { class: "cz-msg err" }, e.message || "Scan fehlgeschlagen"));
+    } finally { btn.disabled = false; }
+  }
+  function czScanMsg(r) {
+    czq("cz-recmsg").replaceChildren(el("div", { class: "cz-msg " + (r.unsure ? "warn" : "ok") },
+      "✓ Brett erkannt (" + r.how + ", " + r.ms + " ms)" + (r.unsure ? " – " + r.unsure + " Feld" + (r.unsure === 1 ? "" : "er") + " unsicher (gestrichelt), bitte prüfen." : ".")
+      + " " + (cz.turn === "w" ? "Weiss" : "Schwarz") + " am Zug, sonst unten umstellen."));
+  }
+  function czScreenStop() {
+    if (cz.scr.stream) cz.scr.stream.getTracks().forEach(t => t.stop());
+    cz.scr.stream = null; cz.scr.video = null;
+    czScreenUi();
+  }
+  function czScreenUi() {
+    const b = czq("cz-scrbtn"), x = czq("cz-scrstop"); if (!b) return;
+    b.textContent = cz.scr.stream ? "🖥️ Scannen (S)" : "🖥️ Bildschirm";
+    x.classList.toggle("hidden", !cz.scr.stream);
+  }
+  document.addEventListener("keydown", e => {
+    if (curView !== "chess" || !cz.scr.stream || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "s") return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+    e.preventDefault(); czScreen();
+  });
+  // Screenshot mit Strg+V einfügen
+  document.addEventListener("paste", e => {
+    if (curView !== "chess" || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) return;
+    const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith("image/"));
+    if (it) { e.preventDefault(); czRecognize(it.getAsFile()); }
+  });
+
   async function czRecognize(file) {
     const m = czq("cz-recmsg");
     m.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Erkenne Stellung…</div>';
     try {
+      if (typeof file !== "string") {
+        try {
+          const bmp = await createImageBitmap(file);
+          const r = await czScanSource(bmp, bmp.width, bmp.height, m, false);
+          if (r) { czScanMsg(r); czAnalyze(); return; }
+        } catch (e) { if (/gelernt/.test(e.message || "")) throw e; console.warn(e); }
+      }
       const image = typeof file === "string" ? file : await czShrink(file);
       const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image });
-      cz.pos = czParse(d.placement); cz.ep = "-"; czStale(); czRender();
+      cz.pos = czParse(d.placement); cz.ep = "-"; cz.scr.feats = null; czStale(); czRender();
       const sure = d.confidence === "hoch";
       m.replaceChildren(el("div", { class: "cz-msg " + (sure ? "ok" : "warn") },
         "✓ Stellung erkannt" + (d.confidence ? " (Sicherheit: " + d.confidence + ")" : "") + ". Prüfe kurz, wer am Zug ist, und korrigiere falsche Figuren unten.",
