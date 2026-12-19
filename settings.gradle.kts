@@ -1,2 +1,2 @@
 rootProject.name = "AntiXray"
-include("plugin", "license-server")
+include("plugin", "winterranks", "license-server")

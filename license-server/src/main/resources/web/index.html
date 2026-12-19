@@ -150,6 +150,7 @@
   .stat-delta.flat { color: var(--faint); }
   .spark { width: 100%; height: 30px; display: block; }
   @media (max-width: 820px) {
+    #app.shell:has(> .rail) { flex-direction: row; }  /* Seitenleiste bleibt links, Inhalt daneben */
     .rail { width: 64px; align-items: stretch; }
     .rail-mark .nm, .rail-sec, .railbtn .rb-name, .railbtn .count, .health { display: none; }
     .railbtn { justify-content: center; padding: 10px; }
@@ -531,6 +532,118 @@
     .hide-sm { display: none; }
     main, .bar { padding-left: 14px; padding-right: 14px; }
   }
+  /* ---------- Schach ---------- */
+  .cz-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(260px, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .cz-grid { grid-template-columns: minmax(0, 1fr); } }
+  .cz-boardwrap { display: flex; gap: 8px; width: 100%; }
+  .cz-evalbar { width: 14px; flex: none; border-radius: 6px; overflow: hidden; background: #2a2f38; position: relative; border: 1px solid var(--line); }
+  .cz-evalbar .w { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #eef1f6; transition: height .4s ease; }
+  .cz-evalbar.flip { transform: rotate(180deg); }
+  .cz-boardbox { position: relative; flex: 1; aspect-ratio: 1; min-width: 0; }
+  .cz-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%;
+    border-radius: 8px; overflow: hidden; user-select: none; touch-action: manipulation; box-shadow: var(--shadow); }
+  .cz-sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .cz-sq.l { background: #dee3e6; } .cz-sq.d { background: #8ca2ad; }
+  .cz-sq.hl::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cz-sq.uns::before { content: ""; position: absolute; inset: 2px; border: 2px dashed var(--warn, #e0a030); border-radius: 4px; z-index: 2; pointer-events: none; }
+  .cz-sq img { width: 92%; height: 92%; pointer-events: none; position: relative; z-index: 1; }
+  .cz-co { position: absolute; font-size: 10px; font-weight: 700; z-index: 2; pointer-events: none; line-height: 1; }
+  .cz-co.f { left: 3px; bottom: 2px; } .cz-co.r { right: 3px; top: 2px; }
+  .cz-sq.l .cz-co { color: #8ca2ad; } .cz-sq.d .cz-co { color: #dee3e6; }
+  .cz-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .cz-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .cz-row > * { flex: 1; }
+  .cz-photo { display: flex; gap: 8px; }
+  .cz-photo label { flex: 1; text-align: center; cursor: pointer; }
+  .cz-photo input { display: none; }
+  .cz-camov { position: fixed; inset: 0; z-index: 1000; background: #000; }
+  .cz-camov video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cz-guide { position: absolute; left: 50%; top: 45%; width: min(86vw, 70vh); aspect-ratio: 1; transform: translate(-50%, -50%);
+    border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+  .cz-camhint { position: absolute; left: 0; right: 0; top: max(18px, env(safe-area-inset-top)); text-align: center; color: #fff; font-weight: 600; font-size: 14px; text-shadow: 0 1px 4px #000; }
+  .cz-cambar { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-around; }
+  .cz-shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.45); background-clip: padding-box; cursor: pointer; }
+  .cz-shutter:active { transform: scale(.93); }
+  .cz-guide.scanning { animation: czscan 1s ease-in-out infinite; }
+  @keyframes czscan { 50% { border-color: #fff; } }
+  .cz-ar { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .cz-ar rect.from { fill: rgba(82,221,150,.28); stroke: #52dd96; stroke-width: .05; }
+  .cz-ar rect.to { fill: rgba(82,221,150,.45); stroke: #fff; stroke-width: .06; animation: czpulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes czpulse { 50% { transform: scale(.86); opacity: .7; } }
+  .cz-ar line.arrow { stroke: #52dd96; stroke-width: .22; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+    animation: czdraw .55s ease-out forwards; filter: drop-shadow(0 0 .08px #000); }
+  @keyframes czdraw { to { stroke-dashoffset: 0; } }
+  .cz-livecard { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(18px, env(safe-area-inset-top)) + 30px);
+    background: rgba(11,13,17,.82); border: 1px solid var(--accent-line); border-radius: 14px; padding: 10px 16px; color: #fff; text-align: center;
+    max-width: 88vw; backdrop-filter: blur(6px); font-size: 13.5px; }
+  .cz-livemove { font-size: 30px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+  .cz-livemeta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .cz-livectl { position: absolute; left: 12px; right: 12px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 64px);
+    background: rgba(11,13,17,.82); border-radius: 14px; padding: 10px; backdrop-filter: blur(6px); }
+  .cz-livectl .seg { display: flex; }
+  @media (prefers-reduced-motion: reduce) { .cz-ar line.arrow { animation: none; stroke-dashoffset: 0; } .cz-ar rect.to, .cz-guide.scanning { animation: none; } }
+  .cz-camx { width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.3); font-size: 18px; cursor: pointer; }
+  .cz-pal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+  .cz-pal button { aspect-ratio: 1; padding: 3px; border-radius: var(--radius-sm); background: var(--panel2); border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .cz-pal button.sel { border-color: var(--accent); box-shadow: var(--glow); }
+  .cz-pal img { width: 100%; height: 100%; }
+  .cz-pal .x { grid-row: 1 / span 2; grid-column: 7; aspect-ratio: auto; color: var(--muted); font-size: 18px; }
+  .cz-best { font-size: 28px; font-weight: 800; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .cz-best small { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .cz-line { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .cz-line:first-child { border-top: 0; }
+  .cz-line b { min-width: 54px; font-family: var(--mono); }
+  .cz-line em { font-style: normal; font-size: 11.5px; font-weight: 700; min-width: 58px; color: var(--accent2); }
+  .cz-line.pick { background: var(--accent-dim); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+  .cz-levels button { padding: 7px 4px; white-space: nowrap; font-size: 13px; }
+  .cz-line span { color: var(--muted); word-break: break-word; }
+  .cz-msg { padding: 9px 12px; border-radius: var(--radius-sm); font-size: 13px; margin-top: 10px; border: 1px solid var(--line); background: var(--panel2); }
+  .cz-msg.ok { border-color: var(--accent-line); background: var(--accent-dim); }
+  .cz-msg.warn { border-color: var(--warn-line); background: var(--warn-dim); }
+  .cz-msg.err { border-color: var(--danger-line); background: var(--danger-dim); }
+  .cz-fen { width: 100%; font: 12px var(--mono); }
+  #cz-time { background: var(--bg2); border: 1px solid var(--line2); color: var(--text); border-radius: var(--radius-sm); padding: 7px 9px; font-size: 13px; }
+  #cz-time:focus { outline: none; border-color: var(--accent); }
+  .cz-spin { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: czspin .8s linear infinite; vertical-align: -2px; }
+  @keyframes czspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .cz-spin { animation-duration: 2s; } .cz-evalbar .w { transition: none; } }
+
+  /* ---- WinterRanks */
+  .wr-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .wr-select, #view-winterranks textarea, #modal textarea.wr-ta, #modal select {
+    background: var(--bg); border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 8px 10px; color: var(--text); font: inherit; }
+  .wr-head .wr-select { min-width: 260px; max-width: 100%; }
+  #view-winterranks textarea, #modal textarea.wr-ta { width: 100%; resize: vertical; font-family: var(--mono); font-size: 12.5px; box-sizing: border-box; }
+  #view-winterranks textarea:focus, #modal textarea.wr-ta:focus, .wr-select:focus { outline: none; border-color: var(--accent); }
+  #wr-tabs { margin-bottom: 14px; }
+  .mc { background: #15171b; border: 1px solid var(--line2); border-radius: var(--radius-sm); padding: 8px 11px; margin-top: 6px;
+    font-family: var(--mono); font-size: 13.5px; color: #fff; white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+  .mc.inline { display: inline-block; margin: 0; padding: 4px 9px; }
+  .mc.center { text-align: center; }
+  .mc .b { font-weight: 700; } .mc .i { font-style: italic; } .mc .u { text-decoration: underline; } .mc .s { text-decoration: line-through; }
+  .mc .u.s { text-decoration: underline line-through; } .mc .k { filter: blur(2px); }
+  .wr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .wr-settings > .wr-fw, #modal .wr-fw { margin-top: 12px; }
+  .wr-grid .wr-fw { margin-top: 0; }
+  .wr-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .wr-checks { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .wr-check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+  .wr-preview { display: grid; gap: 6px; margin-bottom: 4px; }
+  .wr-pv-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; }
+  .wr-pv-row .mc { margin: 0; }
+  .wr-pv-l { color: var(--muted); font-size: 12.5px; }
+  .wr-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .wr-sw { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line2); cursor: pointer; padding: 0; }
+  .wr-inline { flex-wrap: wrap; }
+  .wr-inline input[type=text] { flex: 1; min-width: 160px; width: auto; }
+  .wr-key { margin-top: 14px; }
+  .wr-key-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .wr-perm { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+  .wr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .wr-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel3); border: 1px solid var(--line2); border-radius: 20px; padding: 4px 7px 4px 12px; font-weight: 500; }
+  .wr-chip button { background: none; border: 0; color: var(--danger); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+  .wr-steps { margin: 4px 0 0 18px; padding: 0; color: var(--muted); line-height: 1.8; }
+  @media (max-width: 760px) { .wr-grid { grid-template-columns: 1fr; } .wr-pv-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -660,6 +773,8 @@
     <div id="view-links" class="hidden"></div>
     <div id="view-tools" class="hidden"></div>
     <div id="view-monitor" class="hidden"></div>
+    <div id="view-chess" class="hidden"></div>
+    <div id="view-winterranks" class="hidden"></div>
 
     <!-- Einstellungen (eigene Seite) -->
     <div id="view-settings" class="hidden">
@@ -827,8 +942,8 @@
       : "Auf keinem Server läuft AntiXray. Server mit Live-Verbindung schalten sofort ab.";
 
     const sc = (sel, n) => { const e = $(sel); if (e) { e.textContent = n; e.style.display = n > 0 ? "" : "none"; } };
-    sc("#c-keys", s.keys.length);
-    sc("#c-servers", s.servers.filter(x => x.online).length);
+    sc("#c-keys", s.keys.filter(k => !isWR(k)).length);
+    sc("#c-servers", s.servers.filter(x => x.online && !isWR(x)).length);
 
     renderServers(s);
     renderKeys(s);
@@ -846,20 +961,22 @@
       if (sig !== lastMonSig) { lastMonSig = sig; renderMonitor(); }
     }
     if (bypassRepaint && !$("#modal-backdrop").classList.contains("hidden")) bypassRepaint();
+    if (curView === "winterranks") wrOnState();
   }
 
   let searchQ = "";
   function renderServers(s) {
     const only = $("#only-online").checked;
     const q = searchQ;
-    const list = s.servers.filter(x => !only || x.online)
+    const axServers = s.servers.filter(x => !isWR(x));
+    const list = axServers.filter(x => !only || x.online)
       .filter(x => !q || (((x.ip || "") + " " + (x.key || "") + " " + (x.motd || "")).toLowerCase().includes(q)))
       .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
     const body = $("#servers-body");
     body.replaceChildren();
     if (!list.length) {
       body.append(el("tr", {}, el("td", { colspan: 8, class: "empty" },
-        only && s.servers.length ? "Gerade ist kein Server online." : "Noch hat sich kein Server gemeldet.")));
+        only && axServers.length ? "Gerade ist kein Server online." : "Noch hat sich kein Server gemeldet.")));
       return;
     }
     for (const x of list) {
@@ -901,12 +1018,13 @@
   function renderKeys(s) {
     const body = $("#keys-body");
     body.replaceChildren();
-    if (!s.keys.length) {
+    const axKeys = s.keys.filter(k => !isWR(k));
+    if (!axKeys.length) {
       body.append(el("tr", {}, el("td", { colspan: 6, class: "empty" }, "Noch keine Keys. Oben einen erstellen.")));
       return;
     }
     const q = searchQ;
-    const keys = [...s.keys].filter(k => !q || (((k.name || "") + " " + (k.key || "")).toLowerCase().includes(q))).sort((a, b) => b.createdAt - a.createdAt);
+    const keys = [...axKeys].filter(k => !q || (((k.name || "") + " " + (k.key || "")).toLowerCase().includes(q))).sort((a, b) => b.createdAt - a.createdAt);
     for (const k of keys) {
       let st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
       body.append(el("tr", {},
@@ -1779,12 +1897,16 @@
   const svgLink = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>';
   const svgTools = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2-2z"/></svg>';
   const svgPulse = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>';
+  const svgChess = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M7 18h10"/><path d="M9 18c0-3 1-5 1-8H8.5V8H10a2 2 0 1 1 4 0h1.5v2H14c0 3 1 5 1 8"/><path d="M12 2v2M11 3h2"/></svg>';
+  const svgCrown = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/><path d="M5 21h14"/></svg>';
   const MODULES = [
     { id: "antixray", name: "AntiXray", icon: svgDiamond },
+    { id: "winterranks", name: "WinterRanks", icon: svgCrown },
     { id: "notes", name: "Notizen", icon: svgNote },
     { id: "links", name: "Links", icon: svgLink },
     { id: "tools", name: "Werkzeuge", icon: svgTools },
-    { id: "monitor", name: "Monitor", icon: svgPulse }
+    { id: "monitor", name: "Monitor", icon: svgPulse },
+    { id: "chess", name: "Schach", icon: svgChess }
   ];
 
   // Panel-Daten (Reihenfolge, Notizen, To-dos, Links) – serverseitig gespeichert.
@@ -1805,7 +1927,8 @@
   }
   const moduleIds = () => MODULES.map(m => m.id);
   function moduleBadge(id) {
-    if (id === "antixray") { const n = ((state && state.servers) || []).filter(x => x.online).length; return n ? String(n) : ""; }
+    if (id === "antixray") { const n = ((state && state.servers) || []).filter(x => x.online && !isWR(x)).length; return n ? String(n) : ""; }
+    if (id === "winterranks") { const n = ((state && state.servers) || []).filter(x => x.online && isWR(x)).length; return n ? String(n) : ""; }
     if (id === "monitor") { const d = ((state && state.monitors) || []).filter(m => m.status === "down").length; return d ? String(d) : ""; }
     if (id === "links") { const n = (app.links || []).length; return n ? String(n) : ""; }
     return "";
@@ -1910,11 +2033,11 @@
     }));
   }
 
-  const VIEW_NAMES = { antixray: "AntiXray", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", settings: "Einstellungen" };
+  const VIEW_NAMES = { antixray: "AntiXray", winterranks: "WinterRanks", notes: "Notizen", links: "Links", tools: "Werkzeuge", monitor: "Status-Monitor", chess: "Schach", settings: "Einstellungen" };
   function selectView(view) {
     curView = view;
     const isCat = view.startsWith("cat:");
-    ["antixray", "notes", "links", "tools", "monitor", "settings", "cat"].forEach(v => {
+    ["antixray", "winterranks", "notes", "links", "tools", "monitor", "chess", "settings", "cat"].forEach(v => {
       const e = $("#view-" + v); if (e) e.classList.toggle("hidden", v !== (isCat ? "cat" : view));
     });
     $("#aside").classList.toggle("hidden", view !== "antixray");
@@ -1927,6 +2050,8 @@
     else if (view === "links") renderLinks();
     else if (view === "tools") renderTools();
     else if (view === "monitor") { lastMonSig = ""; renderMonitor(); }
+    else if (view === "chess") renderChess();
+    else if (view === "winterranks") renderWR();
     else if (isCat) {
       const id = view.slice(4);
       const c = ((state && state.categories) || []).find(x => x.id === id);
@@ -1952,6 +2077,915 @@
       }
     }
     lastRailSig = ""; renderRail();
+  }
+
+  // ---------------------------------------------------------------- Schach (Stockfish + Foto-Erkennung)
+  const CZ_PIECE = p => "https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/" + (p === p.toUpperCase() ? "w" : "b") + p.toUpperCase() + ".svg";
+  const CZ_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+  const cz = { pos: null, turn: "w", flipped: false, sel: "P", ep: "-", lines: [], hl: [], built: false, busy: false, ChessLib: null, recOk: null, level: "best", pick: null };
+  try { cz.level = localStorage.getItem("cz_level") || "best"; } catch (_) {}
+  // Zugstärken: maximaler Verlust gegenüber dem besten Zug (in Hundertstel-Bauern)
+  const CZ_LEVELS = [
+    { id: "best", name: "Bester", min: 0, max: 0 },
+    { id: "great", name: "Sehr gut", min: 1, max: 30 },
+    { id: "good", name: "Gut", min: 31, max: 80 },
+    { id: "ok", name: "Solide", min: 81, max: 160 }
+  ];
+  const czq = id => document.getElementById(id);
+  import("https://cdn.jsdelivr.net/npm/chess.js@1/+esm").then(m => { cz.ChessLib = m.Chess; }).catch(() => {});
+
+  function czParse(pl) { return pl.split("/").map(r => { const row = []; for (const c of r) /\d/.test(c) ? row.push(...Array(+c).fill("")) : row.push(c); return row; }); }
+  function czPlacement() {
+    return cz.pos.map(row => { let s = "", e = 0; for (const c of row) { if (!c) e++; else { if (e) { s += e; e = 0; } s += c; } } return s + (e || ""); }).join("/");
+  }
+  function czCastling() {
+    const p = cz.pos; let c = "";
+    if (p[7][4] === "K") { if (p[7][7] === "R") c += "K"; if (p[7][0] === "R") c += "Q"; }
+    if (p[0][4] === "k") { if (p[0][7] === "r") c += "k"; if (p[0][0] === "r") c += "q"; }
+    return c || "-";
+  }
+  const czFen = () => czPlacement() + " " + cz.turn + " " + czCastling() + " " + cz.ep + " 0 1";
+  const czSq = (r, f) => "abcdefgh"[f] + (8 - r);
+  const czIdx = s => [8 - +s[1], "abcdefgh".indexOf(s[0])];
+
+  function czBuild() {
+    const v = czq("view-chess");
+    v.innerHTML = `
+      <div class="cz-grid">
+        <div>
+          <div class="cz-boardwrap">
+            <div class="cz-evalbar" id="cz-evalbar"><div class="w" id="cz-evalw"></div></div>
+            <div class="cz-boardbox">
+              <div class="cz-board" id="cz-board" role="grid" aria-label="Schachbrett"></div>
+              <svg class="cz-arrows" id="cz-arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="cz-row">
+            <div class="seg" style="flex:1;display:flex">
+              <button type="button" id="cz-tw" style="flex:1">Weiss am Zug</button>
+              <button type="button" id="cz-tb" style="flex:1">Schwarz am Zug</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <section class="card card-body">
+            <div class="cz-photo">
+              <button class="btn primary" type="button" id="cz-scrbtn">🖥️ Bildschirm</button>
+              <button class="btn hidden" type="button" id="cz-scrstop" aria-label="Bildschirmfreigabe beenden" title="Freigabe beenden" style="flex:0 0 auto">■</button>
+              <button class="btn primary" type="button" id="cz-livebtn">🎯 Live</button>
+              <label class="btn" for="cz-cam">📷 Foto</label>
+              <label class="btn" for="cz-gal">🖼️ Galerie</label>
+              <input id="cz-cam" type="file" accept="image/*" capture="environment">
+              <input id="cz-gal" type="file" accept="image/*">
+            </div>
+            <div class="seg" style="display:flex;margin-top:10px" id="cz-me">
+              <button type="button" data-me="w" style="flex:1">Ich spiele Weiss</button>
+              <button type="button" data-me="b" style="flex:1">Ich spiele Schwarz</button>
+            </div>
+            <div id="cz-recmsg"></div>
+            <div class="hint" style="margin-top:12px">Welchen Zug willst du sehen?</div>
+            <div class="seg cz-levels" id="cz-levels" style="display:flex;margin-top:6px"></div>
+            <div class="cz-row">
+              <button class="btn primary" type="button" id="cz-go" style="flex:3">🔍 Zug finden</button>
+              <select id="cz-time" aria-label="Denkzeit" style="flex:1">
+                <option value="500">0.5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="4000">4 s</option>
+              </select>
+            </div>
+            <div id="cz-result"></div>
+          </section>
+          <section class="card card-body" style="margin-top:14px">
+            <div class="hint" style="margin-top:0">Stellung korrigieren: Figur wählen, dann aufs Feld tippen (nochmal tippen entfernt sie).</div>
+            <div class="cz-pal" id="cz-pal"></div>
+            <div class="cz-row">
+              <button class="btn small" type="button" id="cz-flip">⇅ Drehen</button>
+              <button class="btn small" type="button" id="cz-start">Grundstellung</button>
+              <button class="btn small" type="button" id="cz-clear">Leeren</button>
+            </div>
+            <div class="cz-row"><input type="text" class="cz-fen" id="cz-fen" spellcheck="false" autocapitalize="off" aria-label="FEN"></div>
+            <div class="cz-row">
+              <button class="btn small" type="button" id="cz-loadfen">FEN laden</button>
+              <button class="btn small" type="button" id="cz-copyfen">FEN kopieren</button>
+            </div>
+          </section>
+          <div class="cz-camov hidden" id="cz-camov" role="dialog" aria-label="Kamera">
+            <video id="cz-video" playsinline muted autoplay></video>
+            <div class="cz-guide" id="cz-guide">
+              <svg class="cz-ar" id="cz-ar" viewBox="0 0 8 8" aria-hidden="true"></svg>
+            </div>
+            <div class="cz-camhint" id="cz-camhint">Brett genau in den Rahmen halten</div>
+            <div class="cz-livecard hidden" id="cz-livecard" aria-live="polite"></div>
+            <div class="cz-livectl hidden" id="cz-livectl">
+              <div class="seg cz-levels" id="cz-livelv"></div>
+              <div class="cz-row" style="margin-top:8px">
+                <button type="button" class="btn small" id="cz-liveturn">Weiss am Zug</button>
+                <button type="button" class="btn small" id="cz-rescan">↻ Neu scannen</button>
+              </div>
+            </div>
+            <div class="cz-cambar">
+              <button type="button" class="cz-camx" id="cz-camclose" aria-label="Schliessen">✕</button>
+              <button type="button" class="cz-shutter" id="cz-shoot" aria-label="Foto aufnehmen"></button>
+              <span style="width:48px"></span>
+            </div>
+          </div>
+          <div class="hint">Nur zum Analysieren und Üben. In laufenden Partien gegen Menschen ist Engine-Hilfe Betrug.</div>
+        </div>
+      </div>`;
+
+    const lv = czq("cz-levels");
+    CZ_LEVELS.forEach(L => {
+      const b = el("button", { type: "button", style: "flex:1", "data-lv": L.id }, L.name);
+      b.addEventListener("click", () => { czSetLevel(L.id); if (cz.lines.length) czShow(); else czAnalyze(); });
+      if (L.id === cz.level) b.classList.add("on-active");
+      lv.append(b);
+    });
+    const pal = czq("cz-pal");
+    ["K", "Q", "R", "B", "N", "P", "x", "k", "q", "r", "b", "n", "p"].forEach(p => {
+      const b = el("button", { type: "button", class: (p === "x" ? "x" : "") + (p === cz.sel ? " sel" : ""), "aria-label": p === "x" ? "Radierer" : "Figur " + p });
+      if (p === "x") b.textContent = "✕"; else b.append(el("img", { src: CZ_PIECE(p), alt: "" }));
+      b.addEventListener("click", () => { cz.sel = p; pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); });
+      pal.append(b);
+    });
+    document.body.append(czq("cz-camov"));
+    czq("cz-livebtn").addEventListener("click", () => czOpenCam(true));
+    czq("cz-me").querySelectorAll("button").forEach(b => b.addEventListener("click", () => czSetMe(b.dataset.me)));
+    czSetMe(cz.me);
+    if (czCanScreen()) {
+      czq("cz-livebtn").classList.remove("primary");
+      czq("cz-scrbtn").addEventListener("click", czScreen);
+      czq("cz-scrstop").addEventListener("click", czScreenStop);
+    } else czq("cz-scrbtn").remove();
+    czq("cz-rescan").addEventListener("click", () => { cz.live.paused = false; czLiveScan(); });
+    czq("cz-liveturn").addEventListener("click", () => { cz.turn = cz.turn === "w" ? "b" : "w"; czRender(); czLiveAnalyze(); });
+    const llv = czq("cz-livelv");
+    CZ_LEVELS.forEach(L => {
+      const b = el("button", { type: "button", style: "flex:1", "data-lv": L.id }, L.name);
+      b.addEventListener("click", () => { czSetLevel(L.id); if (cz.lines.length) czLiveShow(); });
+      llv.append(b);
+    });
+    czq("cz-camclose").addEventListener("click", czCloseCam);
+    czq("cz-shoot").addEventListener("click", czShoot);
+    ["cz-cam", "cz-gal"].forEach(id => czq(id).addEventListener("change", e => { const f = e.target.files[0]; if (f) czRecognize(f); e.target.value = ""; }));
+    czq("cz-tw").addEventListener("click", () => { cz.turn = "w"; czStale(); czRender(); });
+    czq("cz-tb").addEventListener("click", () => { cz.turn = "b"; czStale(); czRender(); });
+    czq("cz-flip").addEventListener("click", () => { cz.flipped = !cz.flipped; czRender(); });
+    czq("cz-start").addEventListener("click", () => { cz.pos = czParse(CZ_START); cz.turn = "w"; cz.ep = "-"; czStale(); czRender(); });
+    czq("cz-clear").addEventListener("click", () => { cz.pos = czParse("8/8/8/8/8/8/8/8"); cz.ep = "-"; czStale(); czRender(); });
+    czq("cz-go").addEventListener("click", czAnalyze);
+    czq("cz-loadfen").addEventListener("click", () => {
+      const parts = czq("cz-fen").value.trim().split(/\s+/);
+      if (!parts[0] || parts[0].split("/").length !== 8) { toast("Ungültige FEN"); return; }
+      cz.pos = czParse(parts[0]); cz.turn = parts[1] === "b" ? "b" : "w"; cz.ep = /^[a-h][36]$/.test(parts[3] || "") ? parts[3] : "-"; czStale(); czRender();
+    });
+    czq("cz-copyfen").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(czFen()).then(() => toast("FEN kopiert")); });
+    cz.built = true;
+  }
+
+  function renderChess() {
+    if (!cz.pos) cz.pos = czParse(CZ_START);
+    if (!cz.built) czBuild();
+    czRender();
+    czSfStart().catch(() => {});
+    if (cz.recOk === null) {
+      api("/api/admin/chess/info").then(d => {
+        cz.recOk = !!d.recognition;
+        if (!cz.recOk) czq("cz-recmsg").innerHTML = '<div class="cz-msg warn">Foto-Erkennung ist noch nicht aktiv: Auf Render fehlt die Umgebungsvariable ANTHROPIC_API_KEY. Die Stellung kannst du trotzdem von Hand setzen.</div>';
+      }).catch(() => {});
+    }
+  }
+
+  function czRender() {
+    const b = czq("cz-board"); if (!b) return;
+    const frag = [];
+    for (let i = 0; i < 64; i++) {
+      const vr = Math.floor(i / 8), vf = i % 8;
+      const r = cz.flipped ? 7 - vr : vr, f = cz.flipped ? 7 - vf : vf;
+      const d = el("div", { class: "cz-sq " + ((r + f) % 2 ? "d" : "l") + (cz.hl.includes(czSq(r, f)) ? " hl" : "") + ((cz.unsure || []).includes(czSq(r, f)) ? " uns" : ""), role: "gridcell", "aria-label": czSq(r, f) + (cz.pos[r][f] ? " " + cz.pos[r][f] : "") });
+      if (cz.pos[r][f]) d.append(el("img", { src: CZ_PIECE(cz.pos[r][f]), alt: "" }));
+      if (vf === 0) d.append(el("span", { class: "cz-co r", style: "left:3px;right:auto" }, String(8 - r)));
+      if (vr === 7) d.append(el("span", { class: "cz-co f", style: "left:auto;right:3px" }, "abcdefgh"[f]));
+      d.addEventListener("click", () => {
+        cz.pos[r][f] = (cz.sel === "x" || cz.pos[r][f] === cz.sel) ? "" : cz.sel;
+        cz.ep = "-"; czStale(); czRender();
+      });
+      frag.push(d);
+    }
+    b.replaceChildren(...frag);
+    czq("cz-fen").value = czFen();
+    czq("cz-tw").classList.toggle("on-active", cz.turn === "w");
+    czq("cz-tb").classList.toggle("on-active", cz.turn === "b");
+    czq("cz-evalbar").classList.toggle("flip", cz.flipped);
+    czArrows();
+  }
+
+  function czStale() { cz.unsure = []; cz.pick = 0; cz.lines = []; cz.hl = []; const r = czq("cz-result"); if (r) r.replaceChildren(); czEval(null); }
+
+  function czArrows() {
+    const svg = czq("cz-arrows");
+    let h = '<defs><marker id="cz-ah1" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#15781B"/></marker>'
+          + '<marker id="cz-ah2" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#003088"/></marker></defs>';
+    (cz.lines.length ? [cz.lines[cz.pick || 0]] : []).forEach(l => {
+      const main = true, mv = l.pv[0];
+      const [r1, f1] = czIdx(mv.slice(0, 2)), [r2, f2] = czIdx(mv.slice(2, 4));
+      const P = (r, f) => [(cz.flipped ? 7 - f : f) + .5, (cz.flipped ? 7 - r : r) + .5];
+      const [x1, y1] = P(r1, f1), [x2, y2] = P(r2, f2);
+      const len = Math.hypot(x2 - x1, y2 - y1), k = (len - .35) / len;
+      h += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + (x1 + (x2 - x1) * k) + '" y2="' + (y1 + (y2 - y1) * k) + '" stroke="' + (main ? "#15781B" : "#003088")
+         + '" stroke-width="' + (main ? .18 : .12) + '" stroke-linecap="round" opacity="' + (main ? .85 : .5) + '" marker-end="url(#cz-ah' + (main ? 1 : 2) + ')"/>';
+    });
+    svg.innerHTML = h;
+  }
+
+  function czEvalText(l) {
+    if (l.scoreType === "mate") return (l.score > 0 ? "#" : "#-") + Math.abs(l.score);
+    const v = l.score / 100; return (v > 0 ? "+" : "") + v.toFixed(2);
+  }
+  function czEval(l) {
+    let pct = 50;
+    if (l) pct = l.scoreType === "mate" ? (l.score > 0 ? 100 : 0) : 50 + 50 * (2 / (1 + Math.exp(-0.004 * l.score)) - 1);
+    const w = czq("cz-evalw"); if (w) w.style.height = pct + "%";
+  }
+
+  // UCI-Züge in lesbare Notation (z. B. Sf3) umwandeln, falls chess.js geladen ist.
+  function czSan(fen, uciMoves) {
+    if (!cz.ChessLib) return uciMoves.slice();
+    try {
+      const g = new cz.ChessLib(fen), out = [];
+      for (const m of uciMoves) {
+        const r = g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+        out.push(r.san.replace(/[QRBN]/g, c => ({ Q: "D", R: "T", B: "L", N: "S" })[c]));
+      }
+      return out;
+    } catch (_) { return uciMoves.slice(); }
+  }
+
+  // Bewertung aus Sicht der Seite am Zug in Hundertstel-Bauern (Matt = sehr gross)
+  function czCp(l) {
+    const v = l.scoreType === "mate" ? (l.score > 0 ? 100000 - l.score * 100 : -100000 - l.score * 100) : l.score;
+    return cz.turn === "w" ? v : -v;
+  }
+  function czLossTxt(l) { const x = czLoss(l); return x > 5000 ? "verpasst ein Matt" : (x / 100).toFixed(2) + " schlechter als bester"; }
+  function czLoss(l) { return Math.max(0, czCp(cz.lines[0]) - czCp(l)); }
+  function czLabel(l, i) {
+    if (i === 0) return "Bester";
+    const loss = czLoss(l);
+    for (const L of CZ_LEVELS.slice(1)) if (loss <= L.max) return L.name;
+    return "Schwach";
+  }
+  // Passenden Zug zur gewählten Stärke suchen; gibt es keinen, den nächstbesten nehmen.
+  function czPickLine() {
+    const L = CZ_LEVELS.find(x => x.id === cz.level) || CZ_LEVELS[0];
+    if (L.id === "best") return { idx: 0, exact: true };
+    const cands = cz.lines.map((l, i) => ({ i, loss: czLoss(l) })).filter(c => c.i > 0);
+    const hit = cands.find(c => c.loss >= L.min && c.loss <= L.max);
+    if (hit) return { idx: hit.i, exact: true };
+    if (!cands.length) return { idx: 0, exact: false };
+    const target = (L.min + L.max) / 2;
+    cands.sort((a, b) => Math.abs(a.loss - target) - Math.abs(b.loss - target));
+    return { idx: cands[0].i, exact: false };
+  }
+
+  async function czAnalyze() {
+    if (cz.busy) return;
+    const btn = czq("cz-go"), box = czq("cz-result");
+    cz.busy = true; btn.disabled = true; btn.innerHTML = '<span class="cz-spin"></span> Stockfish rechnet…';
+    czLearnFromEdits();
+    const fen = czFen();
+    try {
+      const d = await czEngine(fen, +czq("cz-time").value, 8);
+      if (!d.lines || !d.lines.length) {
+        cz.lines = []; czEval(null); czRender();
+        box.innerHTML = '<div class="cz-msg">' + (d.bestmove === "(none)" ? "Keine Züge möglich: Matt oder Patt." : "Keine Analyse erhalten.") + "</div>";
+        return;
+      }
+      cz.lines = d.lines; cz.fen = fen;
+      cz.san = d.lines.map(l => czSan(fen, l.pv));
+      czShow();
+    } catch (e) {
+      box.innerHTML = ""; box.append(el("div", { class: "cz-msg err" }, e.message));
+    } finally {
+      cz.busy = false; btn.disabled = false; btn.textContent = "🔍 Zug finden";
+    }
+  }
+
+  function czShow() {
+    const box = czq("cz-result");
+    const L = CZ_LEVELS.find(x => x.id === cz.level) || CZ_LEVELS[0];
+    const pick = czPickLine(), line = cz.lines[pick.idx], uci = line.pv[0];
+    cz.pick = pick.idx;
+    cz.hl = [uci.slice(0, 2), uci.slice(2, 4)];
+    czEval(cz.lines[0]); czRender();
+    const lossTxt = pick.idx === 0 ? "" : " · " + czLossTxt(line);
+    box.replaceChildren(
+      el("div", { class: "hint", style: "margin-top:12px" }, ({ "Bester": "Bester", "Sehr gut": "Sehr guter", "Gut": "Guter", "Solide": "Solider", "Schwach": "Schwacher" })[czLabel(line, pick.idx)] + " Zug für " + (cz.turn === "w" ? "Weiss" : "Schwarz")),
+      el("div", { class: "cz-best" }, cz.san[pick.idx][0], el("small", {}, czEvalText(line) + lossTxt)),
+      pick.exact ? null : el("div", { class: "cz-msg warn" }, "Keinen Zug genau in der Stufe „" + L.name + "“ gefunden, das ist der passendste."),
+      el("div", { style: "margin-top:8px" }, ...cz.lines.slice(0, 6).map((l, i) => el("div", { class: "cz-line" + (i === pick.idx ? " pick" : "") },
+        el("b", {}, czEvalText(l)), el("em", {}, czLabel(l, i)), el("span", {}, cz.san[i].slice(0, 8).join(" "))))),
+      el("div", { class: "cz-row" }, el("button", { class: "btn", type: "button", onclick: () => { czApply(uci); czAnalyze(); } }, "▶ Zug ausführen")));
+    [...box.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+  }
+
+  function czApply(uci) {
+    const [r1, f1] = czIdx(uci.slice(0, 2)), [r2, f2] = czIdx(uci.slice(2, 4));
+    const p = cz.pos[r1][f1]; if (!p) return;
+    cz.ep = "-";
+    if (p.toUpperCase() === "K" && Math.abs(f2 - f1) === 2) {          // Rochade: Turm mitziehen
+      const [rf, rt] = f2 > f1 ? [7, 5] : [0, 3];
+      cz.pos[r1][rt] = cz.pos[r1][rf]; cz.pos[r1][rf] = "";
+    }
+    if (p.toUpperCase() === "P") {
+      if (f1 !== f2 && !cz.pos[r2][f2]) cz.pos[r1][f2] = "";            // en passant
+      if (Math.abs(r2 - r1) === 2) cz.ep = czSq((r1 + r2) / 2, f1);
+    }
+    cz.pos[r2][f2] = uci[4] ? (p === p.toUpperCase() ? uci[4].toUpperCase() : uci[4]) : p;
+    cz.pos[r1][f1] = "";
+    cz.turn = cz.turn === "w" ? "b" : "w";
+    czStale();
+  }
+
+  async function czShrink(file) {
+    const img = await createImageBitmap(file);
+    const s = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.88).split(",")[1];
+  }
+
+  // Live-Kamera direkt im Panel
+  // Eigene Farbe: bestimmt Brettausrichtung und wer nach einem Scan am Zug ist
+  cz.me = "w";
+  try { cz.me = localStorage.getItem("cz_me") === "b" ? "b" : "w"; } catch (_) {}
+  cz.flipped = cz.me === "b"; cz.turn = cz.me;
+  function czSetMe(c) {
+    const changed = cz.me !== c;
+    cz.me = c; try { localStorage.setItem("cz_me", c); } catch (_) {}
+    czq("cz-me").querySelectorAll("button").forEach(b => b.classList.toggle("on-active", b.dataset.me === c));
+    if (changed) { cz.flipped = c === "b"; cz.scr.flip = cz.flipped; cz.turn = c; czStale(); czRender(); }
+  }
+  function czSetLevel(id) {
+    cz.level = id; try { localStorage.setItem("cz_level", id); } catch (_) {}
+    document.querySelectorAll(".cz-levels button").forEach(x => x.classList.toggle("on-active", x.dataset.lv === id));
+  }
+
+  function czCamError(text) {
+    czq("cz-recmsg").replaceChildren(el("div", { class: "cz-msg err" }, text));
+    czq("cz-recmsg").scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  async function czOpenCam(live) {
+    if (!window.isSecureContext) { czCamError("Die Kamera geht nur über https://niko-panel.ch (nicht http)."); return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      czCamError("Dieser Browser erlaubt keine Live-Kamera. Öffne niko-panel.ch direkt in Safari (nicht in einer App wie Discord oder Instagram)."); return;
+    }
+    const btn = czq("cz-livebtn"); btn.disabled = true; btn.innerHTML = '<span class="cz-spin"></span> Kamera…';
+    try {
+      try {
+        cz.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
+      } catch (e1) {
+        if (e1 && e1.name === "NotAllowedError") throw e1;
+        cz.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });   // einfachere Anfrage als Rückfall
+      }
+    } catch (e) {
+      const n = e && e.name;
+      czCamError(n === "NotAllowedError"
+        ? "Kamera blockiert. iPhone: Einstellungen > Safari > Kamera > Erlauben, oder in Safari auf „aA“ > Website-Einstellungen > Kamera. Danach Seite neu laden."
+        : n === "NotFoundError" ? "Keine Kamera gefunden."
+        : n === "NotReadableError" ? "Die Kamera wird gerade von einer anderen App benutzt. Schliesse sie und versuche es nochmal."
+        : "Kamera konnte nicht gestartet werden (" + (n || e) + ").");
+      return;
+    } finally { btn.disabled = false; btn.textContent = "🎯 Live"; }
+    const v = czq("cz-video");
+    v.muted = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+    v.srcObject = cz.stream;
+    czq("cz-camov").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    try { await v.play(); } catch (_) {}
+    czq("cz-shoot").classList.toggle("hidden", !!live);
+    czq("cz-livectl").classList.toggle("hidden", !live);
+    czq("cz-livecard").classList.toggle("hidden", !live);
+    czq("cz-ar").innerHTML = "";
+    czSetLevel(cz.level);
+    if (live) czLiveStart();
+    else czq("cz-camhint").textContent = "Brett genau in den Rahmen halten";
+  }
+  function czCloseCam() {
+    czLiveStop();
+    if (cz.stream) cz.stream.getTracks().forEach(t => t.stop());
+    cz.stream = null;
+    czq("cz-video").srcObject = null;
+    czq("cz-camov").classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+  // Ausschnitt im Rahmen aus dem Video holen (pad = Rand rundherum, als Anteil der Rahmengrösse)
+  function czGrab(size, padFrac) {
+    const v = czq("cz-video"), g = czq("cz-guide");
+    if (!v.videoWidth) return null;
+    const vr = v.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    const sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight);
+    const offX = (vr.width - v.videoWidth * sc) / 2, offY = (vr.height - v.videoHeight * sc) / 2;
+    const pad = gr.width * padFrac;
+    let sx = (gr.left - vr.left - pad - offX) / sc, sy = (gr.top - vr.top - pad - offY) / sc, ss = (gr.width + 2 * pad) / sc;
+    sx = Math.max(0, sx); sy = Math.max(0, sy); ss = Math.min(ss, v.videoWidth - sx, v.videoHeight - sy);
+    const c = document.createElement("canvas");
+    c.width = c.height = size || Math.min(1400, Math.round(ss));
+    c.getContext("2d", { willReadFrequently: !!size }).drawImage(v, sx, sy, ss, ss, 0, 0, c.width, c.height);
+    return c;
+  }
+  function czShoot() {
+    const c = czGrab(0, 0.06); if (!c) return;
+    const data = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    czCloseCam();
+    czRecognize(data);
+  }
+
+  // ---------------- Live-Modus: scannt automatisch, sobald das Brett ruhig ist und sich verändert hat
+  cz.live = { on: false, timer: null, busy: false, paused: false, last: null, prev: null, stableSince: 0, lastScanAt: 0, side: "unten", prevPos: null };
+  function czLiveStart() {
+    Object.assign(cz.live, { on: true, busy: false, paused: false, last: null, prev: null, stableSince: 0, lastScanAt: 0, prevPos: null });
+    cz.lines = []; czLiveCard("Halte das Handy ruhig über das Brett, möglichst gerade von oben.");
+    czq("cz-camhint").textContent = "Brettkanten an den grünen Rahmen anlegen";
+    czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+    clearInterval(cz.live.timer);
+    cz.live.timer = setInterval(czLiveTick, 350);
+  }
+  function czLiveStop() { cz.live.on = false; clearInterval(cz.live.timer); cz.live.timer = null; }
+  function czSample() {
+    const c = czGrab(24, 0); if (!c) return null;
+    const d = c.getContext("2d").getImageData(0, 0, 24, 24).data, out = new Float32Array(576);
+    for (let i = 0; i < 576; i++) out[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+    return out;
+  }
+  const czDiff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+  function czLiveTick() {
+    const L = cz.live; if (!L.on || L.busy || L.paused) return;
+    const cur = czSample(); if (!cur) return;
+    const now = Date.now();
+    if (L.prev && czDiff(cur, L.prev) < 5) { if (!L.stableSince) L.stableSince = now; } else L.stableSince = 0;
+    L.prev = cur;
+    const changed = !L.last || czDiff(cur, L.last) > 9;
+    if (changed && L.stableSince && now - L.stableSince > 700 && now - L.lastScanAt > 3000) czLiveScan();
+    else if (changed && !L.stableSince && cz.lines.length) czq("cz-camhint").textContent = "Änderung erkannt, halte still…";
+  }
+  function czLiveCard(html) { czq("cz-livecard").innerHTML = html; }
+
+  async function czLiveScan() {
+    const L = cz.live; if (L.busy) return;
+    const c = czGrab(0, 0.06); if (!c) return;
+    L.busy = true; L.lastScanAt = Date.now(); L.last = czSample();
+    czq("cz-camhint").textContent = "Scanne Brett…";
+    czq("cz-guide").classList.add("scanning");
+    try {
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image: c.toDataURL("image/jpeg", 0.88).split(",")[1] });
+      const newPos = czParse(d.placement);
+      // Wer hat gezogen? Farbe der Figuren, die auf ein neues Feld gekommen sind
+      if (L.prevPos) {
+        const movers = new Set();
+        for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+          const p = newPos[r][f];
+          if (p && L.prevPos[r][f] !== p) movers.add(p === p.toUpperCase() ? "w" : "b");
+        }
+        if (movers.size === 1) cz.turn = movers.has("w") ? "b" : "w";
+      }
+      L.prevPos = newPos; L.side = d.whiteSide || "unten";
+      cz.pos = newPos; cz.ep = "-"; czStale(); czRender();
+      czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+      await czLiveAnalyze();
+    } catch (e) {
+      czq("cz-ar").innerHTML = "";
+      czLiveCard('<span style="color:var(--danger)">' + (e.message || "Fehler") + "</span>");
+      czq("cz-camhint").textContent = "Tippe auf „Neu scannen“";
+      L.paused = /nicht eingerichtet|anmelden/i.test(e.message || "");
+    } finally {
+      L.busy = false; czq("cz-guide").classList.remove("scanning");
+    }
+  }
+
+  async function czLiveAnalyze() {
+    const fen = czFen();
+    czq("cz-liveturn").textContent = cz.turn === "w" ? "Weiss am Zug" : "Schwarz am Zug";
+    czq("cz-camhint").textContent = "Stockfish rechnet…";
+    try {
+      const d = await czEngine(fen, 1000, 8);
+      if (!d.lines || !d.lines.length) { cz.lines = []; czq("cz-ar").innerHTML = ""; czLiveCard("Keine Züge möglich: Matt oder Patt."); return; }
+      cz.lines = d.lines; cz.fen = fen; cz.san = d.lines.map(l => czSan(fen, l.pv));
+      czLiveShow();
+    } catch (e) {
+      cz.lines = []; czq("cz-ar").innerHTML = "";
+      czLiveCard('<span style="color:var(--warn)">' + e.message + "</span><br>Prüfe, wer am Zug ist, oder scanne neu.");
+    }
+    czq("cz-camhint").textContent = "Live: ziehe, dann scannt es automatisch neu";
+  }
+
+  // Brettfeld (Zeile 0 = Reihe 8, Spalte 0 = a) auf Position im Kamerarahmen umrechnen, je nach Lage von Weiss
+  function czView(r, f) {
+    switch (cz.live.side) {
+      case "oben": return [7 - f + .5, 7 - r + .5];
+      case "links": return [7 - r + .5, f + .5];
+      case "rechts": return [r + .5, 7 - f + .5];
+      default: return [f + .5, r + .5];
+    }
+  }
+
+  function czLiveShow() {
+    const pick = czPickLine(), line = cz.lines[pick.idx], uci = line.pv[0];
+    cz.pick = pick.idx; cz.hl = [uci.slice(0, 2), uci.slice(2, 4)]; czEval(cz.lines[0]); czRender();
+    const [r1, f1] = czIdx(uci.slice(0, 2)), [r2, f2] = czIdx(uci.slice(2, 4));
+    const [x1, y1] = czView(r1, f1), [x2, y2] = czView(r2, f2);
+    const len = Math.hypot(x2 - x1, y2 - y1), k = (len - .3) / len, ex = x1 + (x2 - x1) * k, ey = y1 + (y2 - y1) * k;
+    const sq = (x, y, cls) => '<rect class="' + cls + '" x="' + (x - .5) + '" y="' + (y - .5) + '" width="1" height="1" rx=".12"/>';
+    czq("cz-ar").innerHTML =
+      '<defs><marker id="cz-arh" markerWidth="3.2" markerHeight="3.2" refX="1.6" refY="1.6" orient="auto"><path d="M0,0 L3.2,1.6 L0,3.2 z" fill="#52dd96"/></marker></defs>'
+      + sq(x1, y1, "from") + sq(x2, y2, "to")
+      + '<line class="arrow" x1="' + x1 + '" y1="' + y1 + '" x2="' + ex + '" y2="' + ey + '" pathLength="1" marker-end="url(#cz-arh)"/>';
+    const lossTxt = pick.idx === 0 ? "" : ' · <span class="muted">' + czLossTxt(line) + "</span>";
+    czLiveCard('<div class="cz-livemove">' + cz.san[pick.idx][0] + '</div><div class="cz-livemeta">'
+      + czLabel(line, pick.idx) + " · " + czEvalText(line) + lossTxt + "</div>");
+  }
+
+  // ---------------- Stockfish direkt im Browser (WebAssembly): rechnet auf dem eigenen Gerät, ohne Umweg über Render
+  const czSF = { w: null, ready: null, chain: Promise.resolve(), fails: 0, broken: false };
+  function czSfStart() {
+    if (czSF.ready) return czSF.ready;
+    czSF.ready = new Promise((res, rej) => {
+      let w;
+      try { w = new Worker("/engine/stockfish.js"); } catch (e) { rej(e); return; }
+      const t = setTimeout(() => { w.terminate(); rej(new Error("Engine lädt nicht")); }, 25000);
+      w.onerror = () => { clearTimeout(t); w.terminate(); rej(new Error("Engine-Fehler")); };
+      w.onmessage = e => {
+        const s = String(e.data);
+        if (s === "uciok") { w.postMessage("setoption name Hash value 64"); w.postMessage("isready"); }
+        else if (s === "readyok") { clearTimeout(t); czSF.w = w; czSF.fails = 0; res(w); }
+      };
+      w.postMessage("uci");
+    });
+    czSF.ready.catch(() => { czSF.ready = null; if (++czSF.fails >= 2) czSF.broken = true; });
+    return czSF.ready;
+  }
+  function czSfReset() { if (czSF.w) czSF.w.terminate(); czSF.w = null; czSF.ready = null; }
+  function czLocal(fen, millis, lines) {
+    const run = () => czSfStart().then(w => new Promise((res, rej) => {
+      const black = fen.split(" ")[1] === "b", best = new Map();
+      const guard = setTimeout(() => { czSfReset(); rej(new Error("Engine hängt")); }, millis + 8000);
+      w.onerror = () => { clearTimeout(guard); czSfReset(); rej(new Error("Engine abgestürzt")); };
+      w.onmessage = e => {
+        const s = String(e.data);
+        if (s.startsWith("bestmove")) {
+          clearTimeout(guard);
+          res({ bestmove: s.split(" ")[1], lines: [...best.keys()].sort((a, b) => a - b).map(k => best.get(k)), local: true });
+          return;
+        }
+        if (!s.startsWith("info") || s.indexOf(" pv ") < 0 || /bound/.test(s)) return;
+        const sc = / score (cp|mate) (-?\d+)/.exec(s), pv = / pv (.+)$/.exec(s);
+        if (!sc || !pv) return;
+        const mp = / multipv (\d+)/.exec(s), dp = / depth (\d+)/.exec(s);
+        const moves = pv[1].trim().split(" ").filter(m => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)).slice(0, 12);
+        if (!moves.length) return;
+        best.set(mp ? +mp[1] : 1, { depth: dp ? +dp[1] : 0, scoreType: sc[1], score: black ? -sc[2] : +sc[2], pv: moves });
+      };
+      w.postMessage("setoption name MultiPV value " + lines);
+      w.postMessage("position fen " + fen);
+      w.postMessage("go movetime " + millis);
+    }));
+    const p = czSF.chain.then(run, run);
+    czSF.chain = p.catch(() => {});
+    return p;
+  }
+  // Unmögliche Stellungen abfangen, bevor die Engine sie bekommt
+  function czPosError(fen) {
+    const rows = fen.split(" ")[0].split("/");
+    let wk = 0, bk = 0;
+    for (let r = 0; r < 8; r++) for (const c of rows[r]) {
+      if (c === "K") wk++; if (c === "k") bk++;
+      if ((c === "P" || c === "p") && (r === 0 || r === 7)) return "Bauern dürfen nicht auf Reihe 1 oder 8 stehen.";
+    }
+    if (wk !== 1 || bk !== 1) return "Es braucht genau einen weissen und einen schwarzen König.";
+    if (czOtherInCheck(fen)) return "Die Seite, die nicht am Zug ist, steht im Schach. Stimmt „am Zug“?";
+    return "";
+  }
+  function czOtherInCheck(fen) {
+    if (!cz.ChessLib) return false;
+    const p = fen.split(" ");
+    try { return new cz.ChessLib(p[0] + " " + (p[1] === "w" ? "b" : "w") + " - - 0 1").inCheck(); } catch (_) { return false; }
+  }
+  async function czEngine(fen, millis, lines) {
+    const err = czPosError(fen); if (err) throw new Error(err);
+    if (!czSF.broken && typeof Worker === "function" && typeof WebAssembly === "object") {
+      try { return await czLocal(fen, millis, lines); } catch (e) { console.warn("Lokale Engine:", e); }
+    }
+    return api("/api/admin/chess/analyze", { fen, millis, lines });
+  }
+
+  // ---------------- Brett-Erkennung ohne KI: findet digitale Bretter (Bildschirm, Screenshot) und erkennt die Figuren lokal
+  const CZ_CELL = 40, CZ_IN = 4, CZ_FN = CZ_CELL - 2 * CZ_IN;            // Pixel pro Feld beim Ausschneiden, Rand, Merkmalsgrösse
+  const czCd = (d, a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]);
+
+  // Farbstrecken entlang einer Linie: [start, länge, r, g, b, ...]
+  function czRuns(d, off, step, n) {
+    const runs = []; let s = 0, o = off, cr = d[o], cg = d[o + 1], cb = d[o + 2];
+    for (let i = 1; i < n; i++) {
+      o += step;
+      if (Math.abs(d[o] - cr) + Math.abs(d[o + 1] - cg) + Math.abs(d[o + 2] - cb) <= 30) continue;
+      runs.push(s, i - s, cr, cg, cb); s = i; cr = d[o]; cg = d[o + 1]; cb = d[o + 2];
+    }
+    runs.push(s, n - s, cr, cg, cb);
+    return runs;
+  }
+  // Abwechselnd gefärbte, gleich lange Strecken = Felder einer Brettreihe. Stimmt für mögliche Brettanfänge ab.
+  function czVote(runs, minL, votes) {
+    const L = [];
+    for (let k = 0; k < runs.length; k += 5) if (runs[k + 1] >= minL) L.push(k);
+    const cd = (a, b) => Math.abs(runs[a + 2] - runs[b + 2]) + Math.abs(runs[a + 3] - runs[b + 3]) + Math.abs(runs[a + 4] - runs[b + 4]);
+    let i = 0;
+    while (i < L.length) {
+      const ref = runs[L[i] + 1]; let j = i;
+      while (j + 1 < L.length && j - i < 7) {
+        const a = L[j], b = L[j + 1];
+        if (runs[b] - (runs[a] + runs[a + 1]) > 3) break;
+        if (Math.abs(runs[b + 1] - ref) > Math.max(2, ref * 0.1)) break;
+        if (cd(a, b) < 24) break;
+        if (j > i && cd(L[j - 1], b) > 45) break;
+        j++;
+      }
+      const cnt = j - i + 1;
+      if (cnt >= 5) {
+        const st = runs[L[i]], en = runs[L[j]] + runs[L[j] + 1], sz = (en - st) / cnt;
+        for (let k = 0; k <= 8 - cnt; k++) {
+          const key = Math.round(sz * 2) + ":" + Math.round((st - k * sz) / 2);
+          const v = votes.get(key);
+          if (v) { v.n++; v.x += st - k * sz; v.s += sz; } else votes.set(key, { n: 1, x: st - k * sz, s: sz });
+        }
+      }
+      i = Math.max(i + 1, j);
+    }
+  }
+  function czTop(votes, k) {
+    return [...votes.values()].sort((a, b) => b.n - a.n).slice(0, k).map(v => ({ n: v.n, x: v.x / v.n, s: v.s / v.n }));
+  }
+  // Prüft, ob an (x, y) mit Feldgrösse s wirklich ein 8x8-Schachmuster liegt. Ergebnis: Anzahl passender Felder (max. 64).
+  function czGridScore(img, x, y, sx, sy) {
+    const { data: d, width: W, height: H } = img;
+    if (x < -1 || y < -1 || x + 8 * sx > W + 1 || y + 8 * sy > H + 1) return 0;
+    const px = (X, Y) => (Math.min(H - 1, Math.max(0, Math.round(Y))) * W + Math.min(W - 1, Math.max(0, Math.round(X)))) * 4;
+    const cols = [];
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const c = [.12, .88].flatMap(a => [.12, .88].map(b => px(x + (f + a) * sx, y + (r + b) * sy)));
+      const ch = i => { const v = c.map(o => d[o + i]).sort((p, q) => p - q); return (v[1] + v[2]) / 2; };
+      cols.push([ch(0), ch(1), ch(2)]);
+    }
+    const med = par => [0, 1, 2].map(i => { const v = cols.filter((_, k) => ((k >> 3) + (k & 7)) % 2 === par).map(c => c[i]).sort((p, q) => p - q); return v[16]; });
+    const A = med(0), B = med(1), dist = (c, m) => Math.abs(c[0] - m[0]) + Math.abs(c[1] - m[1]) + Math.abs(c[2] - m[2]);
+    if (dist(A, B) < 30) return 0;
+    let ok = 0;
+    cols.forEach((c, k) => { const own = ((k >> 3) + (k & 7)) % 2 ? B : A, oth = own === A ? B : A; if (dist(c, own) < 45 && dist(c, own) < dist(c, oth)) ok++; });
+    return ok;
+  }
+  // Sucht das Schachbrett im Bild. Ergebnis in Pixeln des übergebenen Bildes: { x, y, sx, sy, score }
+  function czFindBoard(img) {
+    const { data: d, width: W, height: H } = img, minL = Math.max(8, Math.min(W, H) / 60);
+    const vx = new Map(), vy = new Map();
+    for (let y = 0; y < H; y++) czVote(czRuns(d, y * W * 4, 4, W), minL, vx);
+    for (let x = 0; x < W; x++) czVote(czRuns(d, x * 4, W * 4, H), minL, vy);
+    let best = null;
+    for (const X of czTop(vx, 6)) for (const Y of czTop(vy, 6)) {
+      if (Math.abs(X.s - Y.s) > X.s * 0.08) continue;
+      for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const sc = czGridScore(img, X.x + dx, Y.x + dy, X.s, Y.s);
+        if (!best || sc > best.score || (sc === best.score && X.s > best.sx)) best = { x: X.x + dx, y: Y.x + dy, sx: X.s, sy: Y.s, score: sc };
+      }
+    }
+    return best && best.score >= 52 ? best : null;
+  }
+
+  // Merkmale eines Felds: Hintergrund (aus den Ecken) wird 255, Figurpixel bekommen ihre Helligkeit 0..254
+  function czFeatures(cnv) {
+    const d = cnv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 8 * CZ_CELL, 8 * CZ_CELL).data, W = 8 * CZ_CELL;
+    const out = [];
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const x0 = f * CZ_CELL, y0 = r * CZ_CELL, cs = [], e = CZ_CELL - 3, m = CZ_CELL >> 1;
+      // Feldfarbe: häufigste Farbe am Rand (Koordinaten in den Ecken stören so nicht)
+      for (const [a, b] of [[2, 2], [e, 2], [2, e], [e, e], [m, 2], [2, m], [e, m], [m, e], [10, 2], [e - 8, e]]) {
+        const o = ((y0 + b) * W + x0 + a) * 4; cs.push([d[o], d[o + 1], d[o + 2]]);
+      }
+      const near = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 30;
+      let bg = cs[0], bn = -1;
+      for (const c of cs) { const n = cs.filter(q => near(c, q)).length; if (n > bn) { bn = n; bg = c; } }
+      const ft = new Uint8Array(CZ_FN * CZ_FN); let fg = 0;
+      const c0 = Math.round(CZ_FN * 0.22), c1 = CZ_FN - c0;
+      for (let y = 0; y < CZ_FN; y++) for (let x = 0; x < CZ_FN; x++) {
+        const o = ((y0 + CZ_IN + y) * W + x0 + CZ_IN + x) * 4;
+        if (Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) < 60) ft[y * CZ_FN + x] = 255;
+        else {
+          ft[y * CZ_FN + x] = Math.min(254, Math.round(d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11));
+          if (x >= c0 && x < c1 && y >= c0 && y < c1) fg++;
+        }
+      }
+      out.push({ ft, fill: fg / ((c1 - c0) * (c1 - c0)) });
+    }
+    return out;
+  }
+  function czFDist(a, b) {
+    let t = 0;
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i], q = b[i];
+      if (p === 255 && q === 255) continue;
+      t += (p === 255 || q === 255) ? 1 : Math.min(1, Math.abs(p - q) / 110);
+    }
+    return t / a.length;
+  }
+  // Gelernte Figurenmuster (bleiben im Browser gespeichert)
+  cz.tpl = {};
+  try {
+    const raw = JSON.parse(localStorage.getItem("cz_tpl") || "{}");
+    for (const k in raw) cz.tpl[k] = raw[k].map(s => Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  } catch (_) { cz.tpl = {}; }
+  const czHasTpl = () => "KQRBNPkqrbnp".split("").filter(p => cz.tpl[p] && cz.tpl[p].length).length >= 8;
+  function czSaveTpl() {
+    const o = {};
+    for (const k in cz.tpl) o[k] = cz.tpl[k].map(a => { let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); });
+    try { localStorage.setItem("cz_tpl", JSON.stringify(o)); } catch (_) {}
+  }
+  // Ansicht (Zeile/Spalte im Bild) aus Sicht von Weiss umrechnen
+  const czV2B = (vr, vf, flip) => flip ? [7 - vr, 7 - vf] : [vr, vf];
+  function czLearn(feats, flip, pos) {
+    let n = 0;
+    feats.forEach((s, i) => {
+      const [r, f] = czV2B(i >> 3, i & 7, flip), p = pos[r][f];
+      if (!p || s.fill < 0.08) return;
+      const list = cz.tpl[p] || (cz.tpl[p] = []);
+      if (list.some(t => czFDist(t, s.ft) < 0.035)) return;
+      list.unshift(s.ft); if (list.length > 8) list.pop(); n++;
+    });
+    if (n) czSaveTpl();
+    return n;
+  }
+  function czClassify(feats) {
+    const view = [], unsure = [];
+    feats.forEach((s, i) => {
+      if (s.fill < 0.08) { view.push(""); return; }
+      let bp = "", bd = 9;
+      for (const p in cz.tpl) for (const t of cz.tpl[p]) { const dd = czFDist(t, s.ft); if (dd < bd) { bd = dd; bp = p; } }
+      view.push(bp);
+      if (bd > 0.22) unsure.push(i);
+    });
+    // Liegt Weiss unten? Weisse Figuren eher unten, schwarze eher oben.
+    let side = 0;
+    view.forEach((p, i) => { if (p) side += (p === p.toUpperCase() ? 1 : -1) * ((i >> 3) - 3.5); });
+    return { view, unsure, side };
+  }
+  function czViewToPos(view, flip) {
+    const pos = czParse("8/8/8/8/8/8/8/8");
+    view.forEach((p, i) => { const [r, f] = czV2B(i >> 3, i & 7, flip); pos[r][f] = p; });
+    return pos;
+  }
+
+  // Bild (Video, Bitmap, Canvas) nach einem Brett durchsuchen und ausschneiden
+  function czLocate(src, W, H) {
+    const s = Math.min(1, 1300 / Math.max(W, H));
+    const c = document.createElement("canvas"); c.width = Math.round(W * s); c.height = Math.round(H * s);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height);
+    const b = czFindBoard(g.getImageData(0, 0, c.width, c.height));
+    if (!b) return null;
+    const box = { x: b.x / s, y: b.y / s, w: 8 * b.sx / s, h: 8 * b.sy / s };
+    const crop = document.createElement("canvas"); crop.width = crop.height = 8 * CZ_CELL;
+    crop.getContext("2d", { willReadFrequently: true }).drawImage(src, box.x, box.y, box.w, box.h, 0, 0, crop.width, crop.height);
+    // Für die KI: Brett mit etwas Rand in guter Auflösung
+    const pad = box.w * 0.03, big = document.createElement("canvas"), bs = Math.min(1024, Math.round(box.w + 2 * pad));
+    big.width = big.height = bs;
+    big.getContext("2d").drawImage(src, box.x - pad, box.y - pad, box.w + 2 * pad, box.h + 2 * pad, 0, 0, bs, bs);
+    return { box, crop, big };
+  }
+
+  // Ein Bild scannen: erst lokal, bei Unsicherheit mit Claude (und daraus lernen)
+  cz.scr = { feats: null, flip: false, scanPos: null, prevPos: null, stream: null, video: null };
+  async function czScanSource(src, W, H, msgBox, fromScreen) {
+    const t0 = performance.now();
+    const found = czLocate(src, W, H);
+    if (!found) return null;
+    const feats = czFeatures(found.crop);
+    let pos = null, flip = cz.me === "b", how = "", unsure = [];
+    if (czHasTpl()) {
+      const c = czClassify(feats);
+      if (Math.abs(c.side) > 4) flip = c.side < 0;
+      const cand = czViewToPos(c.view, flip);
+      const kings = c.view.filter(p => p === "K").length === 1 && c.view.filter(p => p === "k").length === 1;
+      if (kings && (!c.unsure.length || !cz.recOk)) { pos = cand; unsure = c.unsure.map(i => { const [r, f] = czV2B(i >> 3, i & 7, flip); return czSq(r, f); }); how = "lokal"; }
+    }
+    if (!pos) {
+      if (!cz.recOk) {
+        cz.scr.feats = feats; cz.scr.flip = flip; cz.scr.scanPos = null;
+        throw new Error("Brett gefunden, aber die Figuren sind noch nicht gelernt. Stelle die Stellung einmal von Hand richtig ein (z. B. „Grundstellung“) und drücke „Zug finden“ – danach erkennt der Scan die Figuren selbst.");
+      }
+      msgBox.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Brett gefunden, Claude erkennt die Figuren (lernt dabei für die nächsten Scans)…</div>';
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image: found.big.toDataURL("image/jpeg", 0.9).split(",")[1] });
+      pos = czParse(d.placement);
+      flip = d.whiteSide === "oben";
+      czLearn(feats, flip, pos);
+      how = "Claude";
+    }
+    // Wer ist am Zug? Wer zuletzt gezogen hat (Vergleich mit dem letzten Scan), sonst die eigene Farbe.
+    let turn = cz.me;
+    if (cz.scr.prevPos) {
+      const movers = new Set();
+      for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = pos[r][f]; if (p && cz.scr.prevPos[r][f] !== p) movers.add(p === p.toUpperCase() ? "w" : "b"); }
+      if (movers.size === 1) turn = movers.has("w") ? "b" : "w";
+    }
+    cz.pos = pos; cz.ep = "-"; cz.turn = turn; cz.flipped = flip;
+    if (czOtherInCheck(czFen())) cz.turn = turn === "w" ? "b" : "w";
+    Object.assign(cz.scr, { feats, flip, scanPos: pos.map(r => r.slice()), prevPos: pos.map(r => r.slice()) });
+    czStale(); cz.unsure = unsure; czRender();
+    return { how, unsure: unsure.length, ms: Math.round(performance.now() - t0), fromScreen };
+  }
+  // Nach einer Korrektur von Hand: Figuren an der richtigen Stellung neu lernen
+  function czLearnFromEdits() {
+    const s = cz.scr;
+    if (!s.feats) return;
+    const same = s.scanPos && s.scanPos.every((row, r) => row.every((p, f) => p === cz.pos[r][f]));
+    if (same) return;
+    const n = czLearn(s.feats, s.flip, cz.pos);
+    s.scanPos = cz.pos.map(r => r.slice()); s.prevPos = s.scanPos.map(r => r.slice());
+    if (n) toast("Erkennung hat " + n + " Figur" + (n === 1 ? "" : "en") + " dazugelernt.");
+  }
+
+  // ---------------- Bildschirm scannen (PC): Fenster/Tab einmal freigeben, dann per Klick oder Taste S scannen
+  const czCanScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  async function czScreen() {
+    const m = czq("cz-recmsg");
+    if (!cz.scr.stream) {
+      try {
+        cz.scr.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+      } catch (e) {
+        if (e && e.name !== "NotAllowedError") m.replaceChildren(el("div", { class: "cz-msg err" }, "Bildschirmfreigabe nicht möglich (" + (e.name || e) + ")."));
+        return;
+      }
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = cz.scr.stream;
+      cz.scr.video = v; cz.scr.prevPos = null;
+      cz.scr.stream.getVideoTracks()[0].addEventListener("ended", czScreenStop);
+      try { await v.play(); } catch (_) {}
+      czScreenUi();
+      await new Promise(r => setTimeout(r, 250));
+    }
+    const v = cz.scr.video;
+    if (!v.videoWidth) await new Promise(r => setTimeout(r, 300));
+    if (!v.videoWidth) { m.replaceChildren(el("div", { class: "cz-msg err" }, "Kein Bild von der Freigabe erhalten.")); return; }
+    const btn = czq("cz-scrbtn"); btn.disabled = true;
+    try {
+      const r = await czScanSource(v, v.videoWidth, v.videoHeight, m, true);
+      if (!r) { m.replaceChildren(el("div", { class: "cz-msg warn" }, "Kein Schachbrett gefunden. Gib am besten nur das Fenster oder den Tab mit dem Brett frei, und das Brett muss ganz zu sehen sein.")); return; }
+      czScanMsg(r);
+      czAnalyze();
+    } catch (e) {
+      m.replaceChildren(el("div", { class: "cz-msg err" }, e.message || "Scan fehlgeschlagen"));
+    } finally { btn.disabled = false; }
+  }
+  function czScanMsg(r) {
+    czq("cz-recmsg").replaceChildren(el("div", { class: "cz-msg " + (r.unsure ? "warn" : "ok") },
+      "✓ Brett erkannt (" + r.how + ", " + r.ms + " ms)" + (r.unsure ? " – " + r.unsure + " Feld" + (r.unsure === 1 ? "" : "er") + " unsicher (gestrichelt), bitte prüfen." : ".")
+      + " " + (cz.turn === "w" ? "Weiss" : "Schwarz") + " am Zug, sonst unten umstellen."));
+  }
+  function czScreenStop() {
+    if (cz.scr.stream) cz.scr.stream.getTracks().forEach(t => t.stop());
+    cz.scr.stream = null; cz.scr.video = null;
+    czScreenUi();
+  }
+  function czScreenUi() {
+    const b = czq("cz-scrbtn"), x = czq("cz-scrstop"); if (!b) return;
+    b.textContent = cz.scr.stream ? "🖥️ Scannen (S)" : "🖥️ Bildschirm";
+    x.classList.toggle("hidden", !cz.scr.stream);
+  }
+  document.addEventListener("keydown", e => {
+    if (curView !== "chess" || !cz.scr.stream || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "s") return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+    e.preventDefault(); czScreen();
+  });
+  // Screenshot mit Strg+V einfügen
+  document.addEventListener("paste", e => {
+    if (curView !== "chess" || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) return;
+    const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith("image/"));
+    if (it) { e.preventDefault(); czRecognize(it.getAsFile()); }
+  });
+
+  async function czRecognize(file) {
+    const m = czq("cz-recmsg");
+    m.innerHTML = '<div class="cz-msg"><span class="cz-spin"></span> Erkenne Stellung…</div>';
+    try {
+      if (typeof file !== "string") {
+        try {
+          const bmp = await createImageBitmap(file);
+          const r = await czScanSource(bmp, bmp.width, bmp.height, m, false);
+          if (r) { czScanMsg(r); czAnalyze(); return; }
+        } catch (e) { if (/gelernt/.test(e.message || "")) throw e; console.warn(e); }
+      }
+      const image = typeof file === "string" ? file : await czShrink(file);
+      const d = await api("/api/admin/chess/recognize", { mediaType: "image/jpeg", image });
+      cz.pos = czParse(d.placement); cz.ep = "-"; cz.scr.feats = null; czStale(); czRender();
+      const sure = d.confidence === "hoch";
+      m.replaceChildren(el("div", { class: "cz-msg " + (sure ? "ok" : "warn") },
+        "✓ Stellung erkannt" + (d.confidence ? " (Sicherheit: " + d.confidence + ")" : "") + ". Prüfe kurz, wer am Zug ist, und korrigiere falsche Figuren unten.",
+        d.note ? el("div", { style: "margin-top:4px" }, d.note) : null));
+    } catch (e) {
+      m.replaceChildren(el("div", { class: "cz-msg err" }, e.message || "Erkennung fehlgeschlagen"));
+    }
   }
 
   function selectTab(tab) {
@@ -2104,6 +3138,456 @@
         el("form", { class: "inline", onsubmit: (e) => { e.preventDefault(); add(); } }, name, url, el("button", { class: "btn primary", type: "submit" }, "Hinzufügen")),
         el("div", { class: "hint", style: "margin-top:8px" }, "Prüft automatisch etwa jede Minute, ob die Adresse erreichbar ist.")),
       mons.length ? el("div", { class: "mon-list", style: "margin-top:14px" }, ...rows) : el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine Dienste überwacht."));
+  }
+
+  // ---------------------------------------------------------------- WinterRanks
+  const wr = { server: "", tab: "ranks", data: null, loading: false, err: "", srvSig: "", keySig: "" };
+  const isWR = (x) => !!x && x.product === "winterranks";
+  const wrServers = () => ((state && state.servers) || []).filter(isWR)
+    .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+  const wrKeys = () => ((state && state.keys) || []).filter(isWR).sort((a, b) => b.createdAt - a.createdAt);
+  const wrB64 = (obj) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = "";
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_");
+  };
+
+  // Minecraft-Farben im Browser darstellen (gleiche Regeln wie im Plugin).
+  const MC = { "0": "#000000", "1": "#0000AA", "2": "#00AA00", "3": "#00AAAA", "4": "#AA0000", "5": "#AA00AA", "6": "#FFAA00", "7": "#AAAAAA",
+               "8": "#555555", "9": "#5555FF", a: "#55FF55", b: "#55FFFF", c: "#FF5555", d: "#FF55FF", e: "#FFFF55", f: "#FFFFFF" };
+  function mcGradient(text, stops) {
+    const glyphs = [];
+    let fmt = "";
+    const ch = Array.from(text);
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i];
+      if ((c === "&" || c === "\u00a7") && i + 1 < ch.length) {
+        const n = ch[i + 1].toLowerCase();
+        if ("klmno".includes(n)) { if (!fmt.includes(n)) fmt += "&" + n; i++; continue; }
+        if (n === "r") { fmt = ""; i++; continue; }
+        if ("0123456789abcdef".includes(n)) { i++; continue; }
+        if (n === "#" && /^[0-9a-f]{6}$/i.test(ch.slice(i + 2, i + 8).join(""))) { i += 7; continue; }
+      }
+      glyphs.push([c, fmt]);
+    }
+    const N = glyphs.length;
+    let out = "";
+    glyphs.forEach(([g, f], k) => {
+      const t = N <= 1 ? 0 : k / (N - 1);
+      const seg = stops.length - 1, pos = t * seg, si = Math.min(Math.floor(pos), seg - 1), lt = pos - si;
+      const a = stops[si], b = stops[si + 1];
+      const mix = (sh) => Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * lt);
+      out += "&#" + ((mix(16) << 16) | (mix(8) << 8) | mix(0)).toString(16).padStart(6, "0") + f + g;
+    });
+    return out;
+  }
+  function mcExpand(s) {
+    s = String(s || "");
+    s = s.replace(/<gradient:(#[0-9a-f]{6}(?::#[0-9a-f]{6})+)>([\s\S]*?)<\/gradient>/gi,
+      (_, st, txt) => mcGradient(txt, st.split(":").map(h => parseInt(h.slice(1), 16))));
+    s = s.replace(/<#([0-9a-f]{6})>([\s\S]*?)<\/#([0-9a-f]{6})>/gi,
+      (_, a, txt, b) => mcGradient(txt, [parseInt(a, 16), parseInt(b, 16)]));
+    return s.replace(/<#([0-9a-f]{6})>/gi, "&#$1").replace(/\{#([0-9a-f]{6})\}/gi, "&#$1");
+  }
+  function mcRender(raw) {
+    const s = mcExpand(raw);
+    const root = el("span", {});
+    let color = "#FFFFFF", f = {}, buf = "";
+    const flush = () => {
+      if (!buf) return;
+      const sp = el("span", { style: "color:" + color }, buf);
+      sp.className = Object.keys(f).filter(k => f[k]).join(" ");
+      root.append(sp); buf = "";
+    };
+    const ch = Array.from(s);
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i];
+      if ((c === "&" || c === "\u00a7") && i + 1 < ch.length) {
+        const n = ch[i + 1].toLowerCase();
+        if (n === "#") {
+          const hex = ch.slice(i + 2, i + 8).join("");
+          if (/^[0-9a-f]{6}$/i.test(hex)) { flush(); color = "#" + hex; f = {}; i += 7; continue; }
+        }
+        if (MC[n]) { flush(); color = MC[n]; f = {}; i++; continue; }
+        const fm = { l: "b", o: "i", n: "u", m: "s", k: "k" }[n];
+        if (fm) { flush(); f[fm] = true; i++; continue; }
+        if (n === "r") { flush(); color = "#FFFFFF"; f = {}; i++; continue; }
+      }
+      buf += c;
+    }
+    flush();
+    return root;
+  }
+  const mcBox = (raw, extra) => el("div", { class: "mc" + (extra ? " " + extra : "") }, mcRender(raw));
+  function wrApplyTo(spec, text) {
+    spec = spec || "";
+    if (spec.includes("{name}")) return spec.split("{name}").join(text);
+    if (/^((?:&[k-or])*)<gradient:(#[0-9a-f]{6}(?::#[0-9a-f]{6})+)>((?:&[k-or])*)$/i.test(spec.trim())) return spec.trim() + text + "</gradient>";
+    return spec + text;
+  }
+  function wrFill(fmt, r, name, msg) {
+    const vals = {
+      prefix: r.prefix || "", suffix: r.suffix || "", name: wrApplyTo(r.nameColor, name), player: name, rank: r.id || "",
+      chatcolor: "", message: wrApplyTo(r.chatColor, msg || "Hallo zusammen!"), online: "12", max: "20", ping: "35",
+      tps: "20.0", world: "world", time: "14:30", date: new Date().toLocaleDateString("de-CH")
+    };
+    return String(fmt || "").replace(/\{(prefix|suffix|name|player|rank|chatcolor|message|online|max|ping|tps|world|time|date)\}/g, (_, k) => vals[k]);
+  }
+  const wrSample = () => {
+    const rs = (wr.data && wr.data.ranks) || [];
+    return rs.find(r => !r.default) || rs[0] || { id: "spieler", prefix: "&7ꜱᴘɪᴇʟᴇʀ &8┃ ", suffix: "", nameColor: "&f", chatColor: "&f" };
+  };
+
+  // ---- Laden + Befehle
+  async function wrLoad() {
+    if (!wr.server) return;
+    wr.loading = true; wr.err = ""; wrBody();
+    try {
+      const r = await api("/api/admin/winterranks/" + enc(wr.server), { command: "state" });
+      if (r.ok === false) throw new Error(r.error || "Fehler");
+      wr.data = r;
+    } catch (e) { wr.err = e.message; wr.data = null; }
+    wr.loading = false; wrBody();
+  }
+  async function wrCmd(command, okMsg) {
+    try {
+      const r = await api("/api/admin/winterranks/" + enc(wr.server), { command });
+      if (r.ok === false) throw new Error(r.error || "Fehler");
+      wr.data = r; wrBody();
+      if (okMsg) toast(okMsg);
+      return true;
+    } catch (e) { toast(e.message); return false; }
+  }
+
+  // ---- Aufbau der Seite
+  function wrPickServer() {
+    const list = wrServers();
+    if (wr.server && list.some(x => x.serverId === wr.server)) return false;
+    const on = list.find(x => x.online && x.lastStatus === "valid") || list.find(x => x.online) || list[0];
+    wr.server = on ? on.serverId : "";
+    wr.data = null; wr.err = "";
+    return true;
+  }
+  function renderWR() {
+    const v = $("#view-winterranks"); if (!v) return;
+    wrPickServer();
+    wr.srvSig = ""; wr.keySig = "";
+    v.replaceChildren(el("div", { id: "wr-head" }), wrTabs(), el("div", { id: "wr-body" }));
+    wrOnState();
+    wrBody();
+    if (wr.server && !wr.data && !wr.loading && wr.tab !== "keys") wrLoad();
+  }
+  function wrOnState() {
+    if (curView !== "winterranks" || !$("#wr-head")) return;
+    const changed = wrPickServer();
+    const srvSig = JSON.stringify(wrServers().map(x => [x.serverId, x.online, x.lastStatus, x.motd, x.ip, x.port, x.players]));
+    if (srvSig !== wr.srvSig || changed) { wr.srvSig = srvSig; $("#wr-head").replaceChildren(wrHead()); }
+    const keySig = JSON.stringify(wrKeys());
+    if (keySig !== wr.keySig) { wr.keySig = keySig; if (wr.tab === "keys") wrBody(); }
+    if (changed && wr.server && wr.tab !== "keys") wrLoad();
+  }
+  function wrHead() {
+    const list = wrServers();
+    if (!list.length) {
+      return el("div", { class: "card card-body" },
+        el("div", { class: "mod-h" }, "Noch kein Server verbunden"),
+        el("ol", { class: "wr-steps" },
+          el("li", {}, "Unter \u201EKeys & Rechte\u201C einen Key erstellen."),
+          el("li", {}, "Mit \u201EJAR\u201C das Plugin herunterladen. Key und Panel-Adresse sind schon eingebaut."),
+          el("li", {}, "Die alte WinterRanks-JAR im Ordner plugins/ ersetzen und den Server neu starten.")),
+        el("div", { class: "hint" }, "Danach erscheint der Server hier und du kannst Ränge, Spieler und Einstellungen bearbeiten."));
+    }
+    const sel = el("select", { class: "wr-select", onchange: (e) => { wr.server = e.target.value; wr.data = null; wr.err = ""; wrOnState(); if (wr.tab !== "keys") wrLoad(); else wrBody(); } },
+      list.map(x => {
+        const st = STATUS[x.lastStatus] || [x.lastStatus || "?", ""];
+        const o = el("option", { value: x.serverId },
+          (x.online ? "\u25CF " : "\u25CB ") + (plain(x.motd) || x.ip) + " \u00B7 " + x.ip + (x.port ? ":" + x.port : "") + " \u00B7 " + st[0]);
+        if (x.serverId === wr.server) o.selected = true;
+        return o;
+      }));
+    const cur = list.find(x => x.serverId === wr.server);
+    const st = cur ? (STATUS[cur.lastStatus] || [cur.lastStatus, ""]) : ["", ""];
+    return el("div", { class: "card card-body wr-head" },
+      el("span", { class: "muted" }, "Server"),
+      sel,
+      cur ? el("span", { class: "badge " + (cur.online ? "ok" : "bad") }, cur.online ? "online" : "offline") : null,
+      cur ? el("span", { class: "badge " + st[1] }, "Lizenz: " + st[0]) : null,
+      cur && cur.online ? el("span", { class: "muted" }, cur.players + " / " + cur.maxPlayers + " Spieler") : null,
+      el("div", { style: "flex:1" }),
+      el("button", { class: "btn small", onclick: () => wrLoad() }, "Neu laden"));
+  }
+  function wrTabs() {
+    const tabs = [["ranks", "Ränge"], ["players", "Spieler"], ["settings", "Einstellungen"], ["keys", "Keys & Rechte"]];
+    const nav = el("nav", { class: "tabs", id: "wr-tabs" });
+    tabs.forEach(([id, name]) => nav.append(el("button", { type: "button", class: wr.tab === id ? "active" : "", onclick: () => {
+      wr.tab = id;
+      nav.querySelectorAll("button").forEach((b, i) => b.classList.toggle("active", tabs[i][0] === id));
+      wrBody();
+      if (id !== "keys" && wr.server && !wr.data && !wr.loading) wrLoad();
+    } }, name)));
+    return nav;
+  }
+  function wrBody() {
+    const body = $("#wr-body"); if (!body) return;
+    if (wr.tab === "keys") { body.replaceChildren(...wrKeysTab()); return; }
+    const cur = wrServers().find(x => x.serverId === wr.server);
+    let msg = null;
+    if (!cur) msg = "Noch kein Server verbunden. Erstelle zuerst unter \u201EKeys & Rechte\u201C einen Key.";
+    else if (!cur.online) msg = "Dieser Server ist gerade offline. Änderungen gehen nur, wenn er läuft.";
+    else if (cur.lastStatus !== "valid") msg = "Die Lizenz dieses Servers ist nicht gültig (" + ((STATUS[cur.lastStatus] || [cur.lastStatus])[0]) + "). Prüfe den Key unter \u201EKeys & Rechte\u201C.";
+    else if (!cur.adminPanel) msg = "Die Panel-Verbindung ist auf diesem Server aus (admin-panel.enabled in der config.yml).";
+    if (msg) { body.replaceChildren(el("div", { class: "note warn" }, msg)); return; }
+    if (wr.loading && !wr.data) { body.replaceChildren(el("div", { class: "card card-body muted" }, "Lädt Daten vom Server \u2026")); return; }
+    if (wr.err) {
+      body.replaceChildren(el("div", { class: "note warn" }, wr.err, " ",
+        el("button", { class: "btn small", style: "margin-left:8px", onclick: () => wrLoad() }, "Erneut versuchen")));
+      return;
+    }
+    if (!wr.data) { body.replaceChildren(); return; }
+    if (wr.tab === "ranks") body.replaceChildren(...wrRanksTab());
+    else if (wr.tab === "players") body.replaceChildren(...wrPlayersTab());
+    else body.replaceChildren(...wrSettingsTab());
+  }
+
+  // ---- Ränge
+  function wrRanksTab() {
+    const d = wr.data;
+    const rows = d.ranks.map(r => el("tr", {},
+      el("td", {}, mcBox(wrFill("{prefix}{name}{suffix}", r, "Spieler"), "inline")),
+      el("td", {}, el("span", { class: "mono" }, r.id)),
+      el("td", {}, String(r.weight)),
+      el("td", {}, r.default ? el("span", { class: "badge ok" }, "Standard") : String((r.members || []).length)),
+      el("td", { class: "right" }, el("span", { class: "actions" },
+        el("button", { class: "btn small", onclick: () => wrEditRank(r) }, "Bearbeiten"),
+        r.default ? null : el("button", { class: "btn small danger", onclick: () => {
+          if (confirm("Rang \u201E" + r.id + "\u201C löschen? Seine Spieler bekommen den Standard-Rang.")) wrCmd("delete " + r.id, "Rang gelöscht");
+        } }, "Löschen")))));
+    return [
+      el("div", { class: "card card-body wr-toolbar" },
+        el("button", { class: "btn primary", onclick: wrNewRank }, "+ Neuer Rang"),
+        el("span", { class: "hint", style: "margin:0" }, "Farben: &a, &l, &#FF8800 oder <gradient:#F42020:#00D48A>Text</gradient>. Höheres Gewicht steht in der Tabliste weiter oben.")),
+      el("div", { class: "card", style: "margin-top:14px" }, el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Vorschau"), el("th", {}, "Name"), el("th", {}, "Gewicht"), el("th", {}, "Spieler"), el("th", { class: "right" }, "Aktionen"))),
+        el("tbody", {}, rows))))
+    ];
+  }
+  async function wrNewRank() {
+    const id = (window.prompt("Name des neuen Rangs (nur Buchstaben, Zahlen und _ , max. 16 Zeichen):") || "").trim();
+    if (!id) return;
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(id)) { toast("Ungültiger Name. Erlaubt: a-z, 0-9, _ (max. 16 Zeichen)."); return; }
+    if (await wrCmd("rank " + wrB64({ id, create: true }), "Rang erstellt")) {
+      const r = wr.data.ranks.find(x => x.id === id.toLowerCase());
+      if (r) wrEditRank(r);
+    }
+  }
+  function wrField(label, input, extra) {
+    return el("div", { class: "wr-fw" }, el("label", { class: "field" }, el("span", {}, label), input), extra || null);
+  }
+  function wrSwatches(target, onPick) {
+    return el("div", { class: "wr-swatches" }, Object.entries(MC).map(([k, hex]) =>
+      el("button", { type: "button", class: "wr-sw", title: "&" + k, style: "background:" + hex,
+        onclick: () => { target.value = "&" + k; onPick(); } })));
+  }
+  function wrEditRank(r) {
+    const m = $("#modal");
+    m.classList.add("wide");
+    const s = (wr.data && wr.data.settings) || {};
+    const prefix = el("textarea", { class: "wr-ta", rows: 2 }); prefix.value = r.prefix || "";
+    const suffix = el("input", { type: "text" }); suffix.value = r.suffix || "";
+    const nameColor = el("input", { type: "text" }); nameColor.value = r.nameColor || "";
+    const chatColor = el("input", { type: "text" }); chatColor.value = r.chatColor || "";
+    const weight = el("input", { type: "number", min: 0, max: 999 }); weight.value = r.weight;
+    const icon = el("input", { type: "text" }); icon.value = r.icon || "PAPER";
+    const chatColors = el("input", { type: "checkbox" }); chatColors.checked = !!r.chatColors;
+    const isDefault = el("input", { type: "checkbox" }); isDefault.checked = !!r.default; isDefault.disabled = !!r.default;
+    const perms = el("textarea", { class: "wr-ta", rows: 4, placeholder: "Ein Recht pro Zeile, z. B. essentials.fly\nMit - davor wird ein Recht verboten" });
+    perms.value = (r.permissions || []).join("\n");
+    const pv = el("div", { class: "wr-preview" });
+    const cur = () => ({ id: r.id, prefix: prefix.value, suffix: suffix.value, nameColor: nameColor.value, chatColor: chatColor.value });
+    const paint = () => {
+      const c = cur();
+      pv.replaceChildren(
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Chat"), mcBox(wrFill(s.chatFormat || "{prefix}{name}{suffix} &8» {chatcolor}{message}", c, "Spieler"))),
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Tabliste"), mcBox(wrFill(s.tabFormat || "{prefix}{name}{suffix}", c, "Spieler"))),
+        el("div", { class: "wr-pv-row" }, el("span", { class: "wr-pv-l" }, "Über dem Kopf"), mcBox(c.prefix + "&f" + "Spieler" + c.suffix)));
+    };
+    [prefix, suffix, nameColor, chatColor].forEach(i => i.addEventListener("input", paint));
+    const save = async () => {
+      const payload = {
+        id: r.id, prefix: prefix.value, suffix: suffix.value, nameColor: nameColor.value, chatColor: chatColor.value,
+        weight: Math.max(0, Math.min(999, parseInt(weight.value, 10) || 0)), icon: icon.value.trim() || "PAPER",
+        chatColors: chatColors.checked, permissions: perms.value.split("\n").map(x => x.trim()).filter(Boolean)
+      };
+      if (isDefault.checked && !r.default) payload.default = true;
+      if (await wrCmd("rank " + wrB64(payload), "Rang gespeichert")) closeModal();
+    };
+    m.replaceChildren(
+      el("h3", {}, "Rang bearbeiten: " + r.id),
+      el("div", { class: "muted" }, "Änderungen gelten sofort im Chat, in der Tabliste und über dem Kopf."),
+      pv,
+      wrField("Prefix (vor dem Namen)", prefix),
+      el("div", { class: "wr-grid" },
+        wrField("Suffix (nach dem Namen)", suffix),
+        wrField("Gewicht (0 bis 999, höher = weiter oben)", weight),
+        wrField("Namensfarbe", nameColor, wrSwatches(nameColor, paint)),
+        wrField("Chatfarbe", chatColor, wrSwatches(chatColor, paint)),
+        wrField("Symbol im Ingame-Menü (Item-Name, z. B. DIAMOND)", icon),
+        el("div", { class: "wr-checks" },
+          el("label", { class: "wr-check" }, chatColors, " Farbcodes im Chat erlaubt"),
+          el("label", { class: "wr-check" }, isDefault, r.default ? " Standard-Rang" : " Zum Standard-Rang machen"))),
+      wrField("Rechte", perms),
+      el("div", { class: "hint" }, "Über dem Kopf kann der Name nur eine der 16 Standardfarben haben, dort nimmt Minecraft die ähnlichste."),
+      el("div", { class: "modal-actions" },
+        el("button", { class: "btn", onclick: closeModal }, "Abbrechen"),
+        el("button", { class: "btn primary", onclick: save }, "Speichern")));
+    paint();
+    $("#modal-backdrop").classList.remove("hidden");
+  }
+
+  // ---- Spieler
+  function wrRankSelect(value) {
+    const sel = el("select", { class: "wr-select" }, (wr.data.ranks || []).map(r => {
+      const o = el("option", { value: r.id }, r.id + (r.default ? " (Standard)" : ""));
+      if (r.id === value) o.selected = true;
+      return o;
+    }));
+    return sel;
+  }
+  function wrPlayersTab() {
+    const d = wr.data;
+    const nameIn = el("input", { type: "text", placeholder: "Spielername", maxlength: 20 });
+    const addSel = wrRankSelect("");
+    const add = (e) => {
+      e.preventDefault();
+      const n = nameIn.value.trim();
+      if (!/^[A-Za-z0-9_.]{1,20}$/.test(n)) { toast("Ungültiger Spielername"); return; }
+      wrCmd("setplayer " + n + " " + addSel.value, n + " hat jetzt den Rang " + addSel.value);
+    };
+    const players = [...(d.players || [])].sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+    const byId = Object.fromEntries((d.ranks || []).map(r => [r.id, r]));
+    const rows = players.map(p => {
+      const sel = wrRankSelect(p.rank);
+      sel.addEventListener("change", () => wrCmd("setplayer " + p.name + " " + sel.value, p.name + " hat jetzt den Rang " + sel.value));
+      const r = byId[p.rank] || { prefix: "", suffix: "", nameColor: "&f" };
+      return el("tr", {},
+        el("td", {}, el("span", { class: "dot" + (p.online ? " on" : ""), title: p.online ? "online" : "offline" })),
+        el("td", {}, mcBox(wrFill("{prefix}{name}{suffix}", r, p.name), "inline")),
+        el("td", { class: "right" }, sel));
+    });
+    return [
+      el("form", { class: "card card-body", onsubmit: add },
+        el("div", { class: "mod-h" }, "Spieler einen Rang geben"),
+        el("div", { class: "inline wr-inline" }, nameIn, addSel, el("button", { class: "btn primary", type: "submit" }, "Setzen")),
+        el("div", { class: "hint" }, "Geht auch für Spieler, die gerade offline sind. Wer keinen eigenen Rang hat, bekommt den Standard-Rang.")),
+      el("div", { class: "card", style: "margin-top:14px" }, el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Spieler"), el("th", { class: "right" }, "Rang"))),
+        el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { colspan: 3, class: "empty" }, "Noch keine Spieler mit eigenem Rang und niemand online."))))))
+    ];
+  }
+
+  // ---- Einstellungen
+  function wrSettingsTab() {
+    const s = wr.data.settings || {};
+    const sample = wrSample();
+    const chk = (v) => { const i = el("input", { type: "checkbox" }); i.checked = !!v; return i; };
+    const txt = (v) => { const i = el("input", { type: "text" }); i.value = v || ""; return i; };
+    const area = (lines) => { const t = el("textarea", { class: "wr-ta", rows: 3 }); t.value = (lines || []).join("\n"); return t; };
+    const chatOn = chk(s.chatEnabled), tabOn = chk(s.tabEnabled), tagOn = chk(s.nametagEnabled);
+    const chatF = txt(s.chatFormat), tabF = txt(s.tabFormat), msgP = txt(s.messagePrefix);
+    const header = area(s.header), footer = area(s.footer);
+    const ticks = el("input", { type: "number", min: 10, max: 200 }); ticks.value = s.updateTicks || 20;
+    const pChat = el("div"), pTab = el("div"), pHead = el("div"), pFoot = el("div"), pMsg = el("div");
+    const lines = (t) => t.value.split("\n");
+    const paint = () => {
+      pChat.replaceChildren(mcBox(wrFill(chatF.value, sample, "Spieler")));
+      pTab.replaceChildren(mcBox(wrFill(tabF.value, sample, "Spieler")));
+      pHead.replaceChildren(el("div", { class: "mc center" }, ...lines(header).map(l => el("div", {}, mcRender(wrFill(l, sample, "Spieler")), "\u200b"))));
+      pFoot.replaceChildren(el("div", { class: "mc center" }, ...lines(footer).map(l => el("div", {}, mcRender(wrFill(l, sample, "Spieler")), "\u200b"))));
+      pMsg.replaceChildren(mcBox(msgP.value + "&7Beispiel-Meldung"));
+    };
+    [chatF, tabF, header, footer, msgP].forEach(i => i.addEventListener("input", paint));
+    const save = (e) => {
+      e.preventDefault();
+      wrCmd("settings " + wrB64({
+        chatEnabled: chatOn.checked, chatFormat: chatF.value, tabEnabled: tabOn.checked, tabFormat: tabF.value,
+        nametagEnabled: tagOn.checked, header: lines(header), footer: lines(footer),
+        updateTicks: Math.max(10, Math.min(200, parseInt(ticks.value, 10) || 20)), messagePrefix: msgP.value
+      }), "Einstellungen gespeichert");
+    };
+    paint();
+    return [el("form", { class: "card card-body wr-settings", onsubmit: save },
+      el("div", { class: "wr-checks" },
+        el("label", { class: "wr-check" }, chatOn, " Rang im Chat"),
+        el("label", { class: "wr-check" }, tabOn, " Tabliste"),
+        el("label", { class: "wr-check" }, tagOn, " Rang über dem Kopf")),
+      wrField("Chat-Format ({message} = Nachricht, {chatcolor} = Chatfarbe des Rangs)", chatF, pChat),
+      wrField("Name in der Tabliste", tabF, pTab),
+      wrField("Tab oben (eine Zeile pro Zeile)", header, pHead),
+      wrField("Tab unten (eine Zeile pro Zeile)", footer, pFoot),
+      el("div", { class: "wr-grid" },
+        wrField("Aktualisierung in Ticks (20 = 1 Sekunde)", ticks),
+        wrField("Prefix vor Plugin-Meldungen", msgP, pMsg)),
+      el("div", { class: "hint" }, "Platzhalter: {prefix} {name} {suffix} {rank} {player} {online} {max} {ping} {tps} {world} {time} {date}"),
+      el("div", { class: "modal-actions" }, el("button", { class: "btn primary", type: "submit" }, "Speichern")))];
+  }
+
+  // ---- Keys & Rechte
+  function wrKeysTab() {
+    const nameIn = el("input", { type: "text", maxlength: 60, placeholder: "z. B. WinterferienRP" });
+    const maxIn = el("input", { type: "number", min: 0, max: 1000 }); maxIn.value = 1;
+    const daysIn = el("input", { type: "number", min: 0, max: 36500 }); daysIn.value = 0;
+    const create = (e) => {
+      e.preventDefault();
+      act(() => api("/api/admin/keys", { name: nameIn.value.trim(), maxServers: parseInt(maxIn.value, 10) || 0,
+        days: parseInt(daysIn.value, 10) || 0, product: "winterranks" }), "Key erstellt");
+    };
+    const keys = wrKeys();
+    const cards = keys.map(k => {
+      const st = k.active ? (k.expired ? ["abgelaufen", "bad"] : ["aktiv", "ok"]) : ["deaktiviert", "bad"];
+      const who = el("input", { type: "text", placeholder: "Spielername", maxlength: 20 });
+      const ops = el("input", { type: "checkbox" }); ops.checked = k.opsAllowed !== false;
+      ops.addEventListener("change", () => act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { opsAllowed: ops.checked }),
+        ops.checked ? "OPs dürfen /rang benutzen" : "OPs dürfen /rang nicht mehr benutzen"));
+      const admins = k.rankAdmins || [];
+      return el("div", { class: "card card-body wr-key" },
+        el("div", { class: "wr-key-top" },
+          el("div", {}, el("div", { class: "mod-h", style: "margin:0" }, k.name || "Ohne Name"),
+            el("span", { class: "mono copy", title: "Klicken zum Kopieren", onclick: () => copy(k.key) }, k.key)),
+          el("span", { class: "badge " + st[1] }, st[0]),
+          el("span", { class: "muted" }, k.serversOnline + " online \u00B7 " + (k.maxServers ? "max. " + k.maxServers : "unbegrenzt")
+            + " \u00B7 läuft ab: " + (k.expiresAt ? fmtDate(k.expiresAt) : "nie")),
+          el("div", { style: "flex:1" }),
+          el("span", { class: "actions" },
+            el("button", { class: "btn small", title: "WinterRanks-JAR mit diesem Key herunterladen", onclick: () => download(k.key) }, "JAR"),
+            k.active
+              ? el("button", { class: "btn small danger", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: false }), "Key deaktiviert") }, "Deaktivieren")
+              : el("button", { class: "btn small", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/active", { active: true }), "Key aktiviert") }, "Aktivieren"),
+            el("button", { class: "btn small danger", onclick: () => { if (confirm("Key wirklich löschen? Server mit diesem Key laufen danach nicht mehr.")) act(() => api("/api/admin/keys/" + enc(k.key) + "/delete", {}), "Key gelöscht"); } }, "Löschen"))),
+        el("div", { class: "wr-perm" },
+          el("div", { class: "mod-h" }, "Wer darf ingame /rang benutzen?"),
+          admins.length
+            ? el("div", { class: "wr-chips" }, admins.map(n => el("span", { class: "wr-chip" }, n,
+                el("button", { type: "button", title: "Recht entfernen", onclick: () => act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { remove: n }), n + " entfernt") }, "\u00D7"))))
+            : el("div", { class: "muted", style: "margin-bottom:8px" }, "Noch niemand eingetragen."),
+          el("form", { class: "inline wr-inline", onsubmit: (e) => {
+            e.preventDefault();
+            const n = who.value.trim();
+            if (!/^[A-Za-z0-9_.]{1,20}$/.test(n)) { toast("Ungültiger Spielername"); return; }
+            act(() => api("/api/admin/keys/" + enc(k.key) + "/rankadmins", { add: n }), n + " darf jetzt /rang benutzen");
+          } }, who, el("button", { class: "btn primary", type: "submit" }, "Erlauben")),
+          el("label", { class: "wr-check", style: "margin-top:10px" }, ops, " Alle OPs dürfen /rang auch benutzen"),
+          el("div", { class: "hint" }, "Gilt sofort auf allen Servern mit diesem Key. Die Konsole darf immer.")));
+    });
+    return [
+      el("form", { class: "card card-body", onsubmit: create },
+        el("div", { class: "mod-h" }, "Neuer WinterRanks-Key"),
+        el("div", { class: "form-row" },
+          wrField("Name (z. B. Server)", nameIn), wrField("Max. Server (0 = unbegrenzt)", maxIn),
+          wrField("Laufzeit in Tagen (0 = unbegrenzt)", daysIn), el("button", { class: "btn primary", type: "submit" }, "Key erstellen")),
+        el("div", { class: "hint" }, "Danach mit \u201EJAR\u201C das Plugin herunterladen: Key und Panel-Adresse sind schon eingebaut. Schon installiert? Dann reicht ingame /rang key <Key> (als OP oder in der Konsole).")),
+      ...(cards.length ? cards : [el("div", { class: "muted", style: "margin-top:14px" }, "Noch keine WinterRanks-Keys.")])
+    ];
   }
 
   // ---------------------------------------------------------------- Zwei-Faktor (TOTP)

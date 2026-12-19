@@ -58,11 +58,13 @@ public final class LicenseServer {
     private final String adminPassword;
     private final boolean trustProxy;
     private final byte[] pluginJar;
+    private final byte[] winterRanksJar;
     private final byte[] panelHtml;
     private final Map<String, Long> sessions = new ConcurrentHashMap<>();
     private final Map<String, int[]> loginFails = new ConcurrentHashMap<>();
     private final Map<String, Long> loginLockedUntil = new ConcurrentHashMap<>();
     private final AdminBridge admin = new AdminBridge();
+    private final ChessService chess = new ChessService();
     private final ScheduledExecutorService monitorExec = Executors.newSingleThreadScheduledExecutor();
     private final HttpClient monitorHttp = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -105,6 +107,7 @@ public final class LicenseServer {
         this.adminPassword = adminPassword;
         this.trustProxy = trustProxy;
         this.pluginJar = resource("/antixray-plugin.jar");
+        this.winterRanksJar = resource("/winterranks-plugin.jar");
         this.panelHtml = resource("/web/index.html");
     }
 
@@ -134,6 +137,31 @@ public final class LicenseServer {
         }
         ex.getResponseHeaders().set("Cache-Control", "public, max-age=604800, immutable");
         send(ex, 200, "image/png", data);
+    }
+
+    // Stockfish als WebAssembly: rechnet direkt im Browser auf dem eigenen PC/Handy statt auf dem Server.
+    private final java.util.Map<String, byte[]> engineCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void serveEngine(HttpExchange ex, String name) throws IOException {
+        String type = switch (name) {
+            case "stockfish.js" -> "text/javascript; charset=utf-8";
+            case "stockfish.wasm" -> "application/wasm";
+            case "COPYING.txt", "README.txt" -> "text/plain; charset=utf-8";
+            default -> null;
+        };
+        if (type == null) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        byte[] data = engineCache.computeIfAbsent(name, n -> {
+            try { return resource("/web/engine/" + n); } catch (IOException e) { return NO_ICON; }
+        });
+        if (data == NO_ICON) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        ex.getResponseHeaders().set("Cache-Control", "public, max-age=86400");
+        send(ex, 200, type, data);
     }
 
     void start(int port) throws IOException {
@@ -175,6 +203,8 @@ public final class LicenseServer {
                 send(ex, 200, "text/html; charset=utf-8", panelHtml);
             } else if (path.equals("/health") || path.equals("/healthz")) {
                 send(ex, 200, "text/plain", "ok".getBytes(StandardCharsets.UTF_8));
+            } else if (path.startsWith("/engine/") && (method.equals("GET") || method.equals("HEAD"))) {
+                serveEngine(ex, path.substring("/engine/".length()));
             } else if (path.startsWith("/items/") && (method.equals("GET") || method.equals("HEAD"))) {
                 serveItem(ex, path.substring("/items/".length()));
             } else if (path.equals("/api/check") && method.equals("POST")) {
@@ -219,8 +249,11 @@ public final class LicenseServer {
         String key = Json.str(req, "key", "").trim();
         String serverId = Json.str(req, "serverId", "").trim();
         if (serverId.isEmpty() || serverId.length() > 64) throw new IllegalArgumentException("serverId fehlt");
+        String product = Store.productOf(Json.str(req, "product", "antixray"));
         long now = System.currentTimeMillis();
         String ip = clientIp(ex);
+        List<String> rankAdmins = new ArrayList<>();
+        boolean opsAllowed = true;
 
         String status;
         int interval;
@@ -248,6 +281,7 @@ public final class LicenseServer {
             s.pluginVersion = cut(Json.str(req, "pluginVersion", ""), 20);
             s.antixrayActive = Json.bool(req, "antixrayActive", false);
             s.adminPanel = Json.bool(req, "adminPanel", false);
+            s.product = product;
             s.playerNames.clear();
             if (req.get("playerNames") instanceof List<?> l) {
                 for (Object o : l) {
@@ -259,7 +293,11 @@ public final class LicenseServer {
             status = decide(key, s, now);
             s.lastStatus = status;
             Store.LicenseKey lk = store.keys.get(key);
-            if (lk != null) bypass.addAll(lk.bypass);
+            if (lk != null) {
+                bypass.addAll(lk.bypass);
+                rankAdmins.addAll(lk.rankAdmins);
+                opsAllowed = lk.opsAllowed;
+            }
 
             String label = ip + (s.port > 0 ? ":" + s.port : "");
             if (isNew) store.event("server", "Neuer Server " + label + " (" + keyLabel(key) + "): " + status);
@@ -271,6 +309,10 @@ public final class LicenseServer {
         res.put("status", status);
         res.put("interval", interval);
         res.put("bypass", bypass);
+        if (product.equals("winterranks")) {
+            res.put("rankAdmins", rankAdmins);
+            res.put("opsAllowed", opsAllowed);
+        }
         json(ex, 200, res);
     }
 
@@ -357,9 +399,11 @@ public final class LicenseServer {
 
     /** Entscheidet, ob ein Server laufen darf. Aufruf nur mit Lock auf store. */
     private String decide(String key, Store.ServerInfo s, long now) {
-        if (!store.globalEnabled) return "disabled";
+        // Der globale Schalter gilt nur für AntiXray.
+        if (!store.globalEnabled && s.product.equals("antixray")) return "disabled";
         Store.LicenseKey k = store.keys.get(key);
         if (k == null) return "invalid";
+        if (!k.product.equals(s.product)) return "invalid";
         if (!k.active) return "revoked";
         if (k.expiresAt > 0 && now > k.expiresAt) return "expired";
         if (s.blocked) return "blocked";
@@ -483,6 +527,8 @@ public final class LicenseServer {
             case "monitors" -> handleMonitors(ex, parts, method);
             case "2fa" -> handle2fa(ex, parts, method);
             case "download" -> handleDownload(ex);
+            case "chess" -> handleChess(ex, parts, method);
+            case "winterranks" -> handleWinterRanks(ex, parts, method);
             default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
         }
     }
@@ -493,8 +539,10 @@ public final class LicenseServer {
             // Neuen Key anlegen
             Map<String, Object> req = Json.parseObject(body(ex, 4096));
             Store.LicenseKey k = new Store.LicenseKey();
+            k.product = Store.productOf(Json.str(req, "product", "antixray"));
             synchronized (store) {
-                do { k.key = Store.newKeyString(); } while (store.keys.containsKey(k.key));
+                String prefix = k.product.equals("winterranks") ? "WR" : "AX";
+                do { k.key = Store.newKeyString(prefix); } while (store.keys.containsKey(k.key));
                 k.name = cut(Json.str(req, "name", "").trim(), 60);
                 k.maxServers = (int) Math.max(0, Math.min(1000, Json.num(req, "maxServers", 1)));
                 long days = Json.num(req, "days", 0);
@@ -541,6 +589,22 @@ public final class LicenseServer {
                     }
                     if (!remove.isEmpty() && k.bypass.remove(remove)) {
                         store.event("key", "AntiXray für Spieler " + remove + " wieder an (Key " + label + ")");
+                    }
+                }
+                case "rankadmins" -> {
+                    String add = Json.str(req, "add", "").trim().toLowerCase();
+                    String remove = Json.str(req, "remove", "").trim().toLowerCase();
+                    if (!add.isEmpty()) {
+                        if (!add.matches("[a-z0-9_.]{1,20}")) throw new IllegalArgumentException("Ungültiger Spielername");
+                        if (k.rankAdmins.size() >= 100) throw new IllegalArgumentException("Zu viele Spieler");
+                        if (k.rankAdmins.add(add)) store.event("key", add + " darf jetzt /rang benutzen (Key " + label + ")");
+                    }
+                    if (!remove.isEmpty() && k.rankAdmins.remove(remove)) {
+                        store.event("key", remove + " darf /rang nicht mehr benutzen (Key " + label + ")");
+                    }
+                    if (req.containsKey("opsAllowed")) {
+                        k.opsAllowed = Json.bool(req, "opsAllowed", true);
+                        store.event("key", "OPs dürfen /rang " + (k.opsAllowed ? "benutzen" : "nicht mehr benutzen") + " (Key " + label + ")");
                     }
                 }
                 default -> throw new IllegalArgumentException("Unbekannte Aktion");
@@ -815,6 +879,50 @@ public final class LicenseServer {
         json(ex, 200, res);
     }
 
+    /**
+     * WinterRanks im Panel bearbeiten: schickt einen "wrpanel ..."-Befehl an den Server und
+     * gibt die JSON-Antwort des Plugins zurück. Nur Abfragen werden nicht im Verlauf geloggt.
+     */
+    private void handleWinterRanks(HttpExchange ex, String[] parts, String method) throws IOException {
+        requirePost(method);
+        if (parts.length < 2) throw new IllegalArgumentException("Server fehlt");
+        String id = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+        Map<String, Object> req = Json.parseObject(body(ex, 64 * 1024));
+        String command = Json.str(req, "command", "").trim();
+        if (!command.matches("(state|rank|delete|default|setplayer|settings)( [A-Za-z0-9_.=-]{1,40000})*")) {
+            throw new IllegalArgumentException("Ungültiger Befehl");
+        }
+        String label;
+        synchronized (store) {
+            Store.ServerInfo s = store.servers.get(id);
+            if (s == null || !s.product.equals("winterranks")) throw new IllegalArgumentException("Server nicht gefunden");
+            if (!s.online(System.currentTimeMillis())) throw new IllegalArgumentException("Server ist offline");
+            if (!s.adminPanel) throw new IllegalArgumentException("Auf diesem Server ist die Panel-Verbindung aus (admin-panel.enabled in der config.yml)");
+            if (!"valid".equals(s.lastStatus)) throw new IllegalArgumentException("Die Lizenz dieses Servers ist nicht gültig");
+            label = s.ip + (s.port > 0 ? ":" + s.port : "");
+            if (!command.equals("state")) {
+                String verb = command.split(" ", 2)[0];
+                String what = switch (verb) {
+                    case "rank" -> "Rang bearbeitet";
+                    case "delete" -> "Rang gelöscht: " + command.substring(7);
+                    case "default" -> "Standard-Rang: " + command.substring(8);
+                    case "setplayer" -> "Rang gesetzt: " + command.substring(10);
+                    default -> "Einstellungen geändert";
+                };
+                store.event("winterranks", "WinterRanks auf " + label + ": " + what);
+                store.markDirty(false);
+            }
+        }
+        String output = admin.exec(id, "wrpanel " + command);
+        Object parsed;
+        try {
+            parsed = Json.parse(output);
+        } catch (RuntimeException e) {
+            parsed = Map.of("ok", false, "error", output);
+        }
+        json(ex, 200, parsed);
+    }
+
     private Map<String, Object> state(HttpExchange ex) {
         long now = System.currentTimeMillis();
         Map<String, Object> m = new LinkedHashMap<>();
@@ -828,8 +936,10 @@ public final class LicenseServer {
                 c[1]++;
                 if (on) {
                     c[0]++;
-                    online++;
-                    players += s.players;
+                    if (s.product.equals("antixray")) {
+                        online++;
+                        players += s.players;
+                    }
                 }
                 Map<String, Object> j = s.toJson();
                 j.put("online", on);
@@ -871,7 +981,8 @@ public final class LicenseServer {
             m.put("monitors", mons);
             m.put("now", now);
             m.put("settings", settings);
-            m.put("stats", Map.of("keys", store.keys.size(), "serversOnline", online, "players", players));
+            long axKeys = store.keys.values().stream().filter(k -> k.product.equals("antixray")).count();
+            m.put("stats", Map.of("keys", axKeys, "serversOnline", online, "players", players));
             m.put("keys", keys);
             m.put("servers", servers);
             m.put("events", new ArrayList<>(store.events));
@@ -889,9 +1000,16 @@ public final class LicenseServer {
             if (!key.isEmpty() && !store.keys.containsKey(key)) throw new IllegalArgumentException("Key nicht gefunden");
             url = store.publicUrl.isEmpty() ? detectedUrl(ex) : store.publicUrl;
         }
-        byte[] jar = customizePluginJar(pluginJar, url, key);
+        String product = Store.productOf(q.getOrDefault("product", "antixray"));
+        synchronized (store) {
+            Store.LicenseKey lk = store.keys.get(key);
+            if (lk != null) product = lk.product;
+        }
+        boolean wr = product.equals("winterranks");
+        byte[] jar = customizePluginJar(wr ? winterRanksJar : pluginJar, url, key);
+        String base = wr ? "WinterRanks" : "AntiXray";
         Headers h = ex.getResponseHeaders();
-        h.set("Content-Disposition", "attachment; filename=\"AntiXray" + (key.isEmpty() ? "" : "-" + key) + ".jar\"");
+        h.set("Content-Disposition", "attachment; filename=\"" + base + (key.isEmpty() ? "" : "-" + key) + ".jar\"");
         h.set("Cache-Control", "no-store");
         send(ex, 200, "application/java-archive", jar);
     }
@@ -937,6 +1055,34 @@ public final class LicenseServer {
             if (fwd != null && !fwd.isBlank()) return cut(fwd.split(",")[0].trim(), 64);
         }
         return ex.getRemoteAddress().getAddress().getHostAddress();
+    }
+
+    // ================================================================== Schach
+
+    private void handleChess(HttpExchange ex, String[] parts, String method) throws IOException {
+        String sub = parts.length > 1 ? parts[1] : "";
+        try {
+            switch (sub) {
+                case "info" -> json(ex, 200, Map.of("recognition", chess.recognitionEnabled()));
+                case "analyze" -> {
+                    requirePost(method);
+                    Map<String, Object> req = Json.parseObject(body(ex, 4096));
+                    json(ex, 200, chess.analyze(Json.str(req, "fen", ""),
+                            Json.num(req, "millis", 2000), (int) Json.num(req, "lines", 3)));
+                }
+                case "recognize" -> {
+                    requirePost(method);
+                    Map<String, Object> req = Json.parseObject(body(ex, 8_000_000));
+                    json(ex, 200, chess.recognize(Json.str(req, "mediaType", "image/jpeg"), Json.str(req, "image", "")));
+                }
+                default -> json(ex, 404, Map.of("error", "Nicht gefunden"));
+            }
+        } catch (IllegalStateException | IOException e) {
+            json(ex, 503, Map.of("error", e.getMessage() == null ? "Fehler" : e.getMessage()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            json(ex, 503, Map.of("error", "Abgebrochen"));
+        }
     }
 
     private static String cleanUrl(String u) {
